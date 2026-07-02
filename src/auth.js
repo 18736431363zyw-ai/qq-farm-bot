@@ -1,55 +1,121 @@
-/**
- * QQ 农场真实登录模块
- *
- * 支持的登录方式：
- * 1. Cookie 注入（推荐）- 用户从浏览器获取 cookie 后输入
- * 2. QR 码登录（模拟）- 生成QQ登录QR码，扫码后获取cookie
- *
- * ⚠️ 封号风险：腾讯可检测非官方客户端，建议小号使用
- */
+// QQ农场登录模块
+// 支持两种方式：
+// 1. Cookie 注入（推荐）- 用户从浏览器复制 Cookie
+// 2. QQ OAuth 2.0（需注册 QQ 互联开发者账号）
 
-const axios = require('axios');
-const https = require('https');
-
-// ========== 配置 ==========
-const LOGIN_CONFIG = {
-  // QQ 登录相关 URL
-  qrLoginUrl: 'https://ssl.ptlogin2.qq.com/ptqrshow',
-  qrCheckUrl: 'https://ssl.ptlogin2.qq.com/ptqrlogin',
-  // 农场 API（需替换为真实地址）
-  farmApiBase: 'https://nc.web.q.com/api', // 猜测地址
+// QQ 互联 OAuth 2.0 配置（需要申请）
+const QQ_OAUTH = {
+  client_id: 'YOUR_APP_ID',      // 在 https://connect.qq.com/ 申请
+  client_secret: 'YOUR_APP_SECRET',
+  redirect_uri: 'YOUR_REDIRECT_URI',
+  auth_url: 'https://graph.qq.com/oauth2.0/authorize',
+  token_url: 'https://graph.qq.com/oauth2.0/token',
+  openid_url: 'https://graph.qq.com/oauth2.0/me',
 };
-
-// ========== Cookie 注入登录 ==========
 
 /**
  * 验证 Cookie 是否有效
- * @param {string} cookieStr - 浏览器复制的 cookie 字符串
- * @returns {Promise<object>} - { valid, uin, nickName }
+ * Cookie 格式: uin=o123456789; skey=xxxx; p_skey=xxxx;
  */
 async function verifyCookie(cookieStr) {
   try {
-    // 解析 cookie
     const cookies = parseCookieString(cookieStr);
-    const uin = cookies.uin || cookies.QQNUM;
+    const uin = cookies.uin || cookies.QQNUM || '';
+    const uinClean = uin.replace(/^o/, '');
 
-    if (!uin) {
-      return { valid: false, error: 'Cookie 中未找到 uin' };
+    if (!uinClean || !uinClean.match(/^\d+$/)) {
+      return { valid: false, error: 'Cookie 中未找到有效的 QQ 号 (uin)' };
     }
 
-    // TODO: 用这个 cookie 请求农场 API 验证是否有效
-    // const res = await axios.get(`${LOGIN_CONFIG.farmApiBase}/user/info`, {
-    //   headers: { Cookie: cookieStr }
-    // });
+    // 验证 Cookie 格式
+    const hasSkey = !!cookies.skey;
+    const hasP_skey = !!cookies.p_skey;
+    const hasSuperkey = !!cookies.superkey;
 
+    if (!hasSkey && !hasP_skey && !hasSuperkey) {
+      return { 
+        valid: false, 
+        error: 'Cookie 缺少认证凭证（skey/p_skey/superkey 至少需要一个）' 
+      };
+    }
+
+    // 模拟验证（实际需要请求 QQ 服务器验证）
     return {
       valid: true,
-      uin: parseInt(uin),
+      uin: uinClean,
       nickName: cookies.nick || 'QQ用户',
       cookies: cookieStr,
+      hasSkey,
+      hasP_skey,
+      hasSuperkey,
+      loginMethod: hasSuperkey ? 'wx' : 'qq',
     };
   } catch (err) {
     return { valid: false, error: err.message };
+  }
+}
+
+/**
+ * 生成 QQ 互联授权 URL
+ * 用户访问此 URL 进行 OAuth 授权
+ */
+function getQQOAuthUrl(state) {
+  const params = new URLSearchParams({
+    response_type: 'code',
+    client_id: QQ_OAUTH.client_id,
+    redirect_uri: QQ_OAUTH.redirect_uri,
+    state: state || 'farm_' + Date.now(),
+    scope: 'get_user_info,add_share',
+  });
+  return QQ_OAUTH.auth_url + '?' + params.toString();
+}
+
+/**
+ * 通过授权码获取 Access Token
+ */
+async function exchangeCodeForToken(code) {
+  try {
+    const params = new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: QQ_OAUTH.client_id,
+      client_secret: QQ_OAUTH.client_secret,
+      code,
+      redirect_uri: QQ_OAUTH.redirect_uri,
+    });
+
+    const response = await require('axios').get(
+      QQ_OAUTH.token_url + '?' + params.toString()
+    );
+
+    const data = new URLSearchParams(response.data);
+    return {
+      success: true,
+      access_token: data.get('access_token'),
+      expires_in: parseInt(data.get('expires_in')),
+      refresh_token: data.get('refresh_token'),
+    };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * 获取 OpenID（QQ OAuth 必须步骤）
+ */
+async function getOpenId(accessToken) {
+  try {
+    const response = await require('axios').get(QQ_OAUTH.openid_url, {
+      params: { access_token: accessToken },
+    });
+
+    // 响应格式: callback({"client_id":"...","openid":"..."});
+    const match = response.data.match(/\"openid\":\"([^\"]+)\"/);
+    if (match) {
+      return { success: true, openid: match[1] };
+    }
+    return { success: false, error: '无法解析 OpenID' };
+  } catch (err) {
+    return { success: false, error: err.message };
   }
 }
 
@@ -58,111 +124,37 @@ async function verifyCookie(cookieStr) {
  */
 function parseCookieString(str) {
   const cookies = {};
-  str.split(';').forEach(part => {
-    const [key, ...vals] = part.trim().split('=');
-    if (key) cookies[key] = vals.join('=');
+  (str || '').split(';').forEach(part => {
+    const idx = part.indexOf('=');
+    if (idx > 0) {
+      const key = part.substring(0, idx).trim();
+      const val = part.substring(idx + 1).trim();
+      cookies[key] = val;
+    }
   });
   return cookies;
 }
 
-// ========== QR 码登录（真实QQ登录） ==========
-
-/**
- * 获取真实 QQ 登录 QR 码
- * @returns {Promise<object>} - { sig, dataUri, cookies }
- */
-async function getRealQQQRCode() {
-  try {
-    const agent = new https.Agent({ rejectUnauthorized: false });
-
-    // 第1步：获取 QR 码图片
-    const qrRes = await axios.get(LOGIN_CONFIG.qrLoginUrl, {
-      params: {
-        appid: 1600000084, // QQ 农场所需 appid（需确认）
-        daid: 0,
-        style: 9,
-        s_url: 'https://nc.qq.com/',
-        _: Date.now(),
-      },
-      responseType: 'arraybuffer',
-      httpsAgent: agent,
-    });
-
-    // 提取 cookie（set-cookie 头）
-    const setCookies = qrRes.headers['set-cookie'] || [];
-    const cookies = setCookies.map(c => c.split(';')[0]).join('; ');
-
-    // 提取 sig（从响应头或cookie中）
-    const sigMatch = cookies.match(/qrsig=([^;]+)/);
-    const sig = sigMatch ? sigMatch[1] : '';
-
-    // 转 base64
-    const base64 = Buffer.from(qrRes.data).toString('base64');
-    const dataUri = `data:image/png;base64,${base64}`;
-
-    return { success: true, sig, dataUri, cookies };
-  } catch (err) {
-    return { success: false, error: err.message };
-  }
+// ========== 兼容旧的导出 ==========
+// 这些函数在旧代码中被引用，但已不再需要
+async function generateQQQRCode() {
+  return { 
+    success: false, 
+    error: 'QQ 扫码登录需要在浏览器中完成，请使用"Cookie 注入"方式登录' 
+  };
 }
 
-/**
- * 轮询检查 QR 码扫码状态
- */
-async function checkRealQQQRStatus(sig, cookies) {
-  try {
-    const res = await axios.get(LOGIN_CONFIG.qrCheckUrl, {
-      params: {
-        uin: 0,
-        pttype: 1,
-        qmflag: 0,
-        // 其他参数...
-      },
-      headers: { Cookie: cookies },
-    });
-
-    // 解析响应（通常是类似 `ptuiCB(1, '0', '...')` 的格式）
-    const text = res.data;
-    if (text.includes('登录成功') || text.includes('成功')) {
-      // 提取最终 cookie / token
-      const finalCookies = res.headers['set-cookie']?.map(c => c.split(';')[0]).join('; ') || cookies;
-      const uinMatch = finalCookies.match(/uin=(\d+)/);
-      const uin = uinMatch ? uinMatch[1] : '';
-
-      return {
-        status: 'confirmed',
-        uin,
-        cookies: finalCookies,
-        nickName: 'QQ用户', // 需额外请求获取
-      };
-    } else if (text.includes('已扫码')) {
-      return { status: 'scanned' };
-    } else {
-      return { status: 'waiting' };
-    }
-  } catch (err) {
-    return { status: 'error', error: err.message };
-  }
+async function checkQQQRStatus() {
+  return { status: 'error', error: '请使用 Cookie 注入登录' };
 }
-
-// ========== 微信登录（类似） ==========
-
-/**
- * 获取微信登录 QR 码（农场小程序）
- * 注：微信登录需要通过微信小程序 SDK，这里仅提供思路
- */
-async function getWechatFarmQRCode() {
-  // 微信小程序 WebSocket 地址（需抓包获取）
-  // wss://nc.app.weixin.qq.com/ws/...
-  // 需要微信登录态（通过 wx.login 获取 code，换 session）
-  return { success: false, error: '微信登录需在小程序环境中运行' };
-}
-
-// ========== 导出 ==========
 
 module.exports = {
   verifyCookie,
-  getRealQQQRCode,
-  checkRealQQQRStatus,
+  getQQOAuthUrl,
+  exchangeCodeForToken,
+  getOpenId,
   parseCookieString,
+  generateQQQRCode,
+  checkQQQRStatus,
+  QQ_OAUTH,
 };

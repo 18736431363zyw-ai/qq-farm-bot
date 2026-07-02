@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "qq-farm-bot",
   "version": "1.0.0",
   "description": "QQ Farm Assistant",
@@ -7,7 +7,11 @@
     "start": "node server.js",
     "dev": "node server.js"
   },
-  "keywords": ["qq-farm", "automation", "nodejs"],
+  "keywords": [
+    "qq-farm",
+    "automation",
+    "nodejs"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",

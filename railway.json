@@ -1,5 +1,5 @@
 ﻿{
-  "": "https://railway.app/railway.schema.json",
+  "projectId": "e99d917a-3790-493d-85e1-d052b6594d0e",
   "build": {
     "builder": "DOCKER",
     "dockerfilePath": "Dockerfile"
