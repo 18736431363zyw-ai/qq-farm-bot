@@ -1,0 +1,47 @@
+﻿# Node.js
+node_modules/
+npm-debug.log*
+
+# 环境变量
+.env
+.env.local
+.env.production
+
+# 日志和数据
+logs/
+data/
+*.log
+server-out.log
+server-err.log
+
+# 备份文件
+*.backup
+*.backup.js
+server-new.js
+server-clean.js
+server-complete.js
+server-fixed.js
+server-full.js
+server-simple-backup.js
+add-compat-routes.js
+fix-encoding.js
+diagnose.js
+regenerate-index.js
+analyze-ref*.js
+test-proto.js
+fix-proto-links.js
+
+# 前端临时文件
+public/index.html.bak
+public/generate-index.js
+public/styles.css
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 嵌入式参考仓库
+qq-farm-Lerist/
+qq-farm-android/
+$null
+`$null

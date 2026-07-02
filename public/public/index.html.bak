@@ -1,0 +1,1358 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>馃崁 QQ鍐滃満鍔╂墜</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --card-hover: #1e2a3a;
+      --accent: #3ddc84;
+      --accent2: #ffb800;
+      --danger: #ff4757;
+      --wechat: #07c160;
+      --text: #e8eaed;
+      --text-dim: #8b949e;
+      --border: #2d3748;
+      --radius: 12px;
+    }
+    body {
+      font-family: -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+
+    .header { text-align: center; margin-bottom: 30px; }
+    .header h1 {
+      font-size: 2rem; font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+    .header p { color: var(--text-dim); font-size: 0.9rem; }
+
+    /* ===== 鐧诲綍鍗＄墖 ===== */
+    .login-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 30px; text-align: center; margin-bottom: 20px;
+    }
+    .login-card h2 { margin-bottom: 20px; font-size: 1.1rem; }
+
+    .login-tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 24px; }
+    .tab-btn {
+      padding: 8px 20px; border: 1px solid var(--border); border-radius: 8px;
+      background: transparent; color: var(--text-dim); font-size: 0.85rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .tab-btn.active { background: var(--card-hover); border-color: var(--accent); color: var(--text); }
+    .tab-btn.wechat.active { border-color: var(--wechat); }
+    .tab-btn.qq.active { border-color: var(--accent); }
+
+    .qr-panel { display: none; }
+    .qr-panel.active { display: block; }
+    .qr-container { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .qr-box {
+      position: relative; width: 220px; height: 220px; background: #fff;
+      border-radius: 12px; padding: 10px; display: flex; align-items: center; justify-content: center;
+    }
+    .qr-box img, .qr-box canvas { width: 200px !important; height: 200px !important; border-radius: 6px; }
+    .qr-box .placeholder { text-align: center; color: #666; font-size: 0.85rem; }
+    .qr-box .placeholder .icon { font-size: 3rem; margin-bottom: 8px; }
+
+    .scan-status {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 20px; border-radius: 20px; font-size: 0.85rem;
+    }
+    .scan-status.waiting { background: rgba(255,184,0,0.1); color: var(--accent2); }
+    .scan-status.scanned { background: rgba(7,193,96,0.1); color: var(--wechat); animation: pulse 1.5s infinite; }
+    .scan-status.success { background: rgba(61,220,132,0.1); color: var(--accent); }
+    .scan-status.expired { background: rgba(255,71,87,0.1); color: var(--danger); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    .dot-anim { display: inline-flex; gap: 3px; }
+    .dot-anim span { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: dot-bounce 1.4s infinite; }
+    .dot-anim span:nth-child(2) { animation-delay: 0.2s; }
+    .dot-anim span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes dot-bounce { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1); opacity: 1; } }
+
+    .qr-hint { color: var(--text-dim); font-size: 0.8rem; max-width: 280px; line-height: 1.6; }
+    .qr-hint strong { color: var(--text); }
+
+    .btn {
+      padding: 10px 24px; border: none; border-radius: 8px;
+      font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;
+    }
+    .btn-primary { background: var(--accent); color: #000; }
+    .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-wechat { background: var(--wechat); color: #fff; }
+    .btn-wechat:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-secondary { background: var(--card-hover); color: var(--text); border: 1px solid var(--border); }
+
+    .wechat-note {
+      background: rgba(7,193,96,0.08); border: 1px solid rgba(7,193,96,0.2);
+      border-radius: 8px; padding: 14px 16px; margin-top: 16px;
+      text-align: left; font-size: 0.8rem; color: var(--text-dim); line-height: 1.7;
+    }
+    .wechat-note .title { color: var(--wechat); font-weight: 600; margin-bottom: 6px; }
+    .wechat-note code { background: rgba(7,193,96,0.15); color: var(--wechat); padding: 1px 5px; border-radius: 3px; font-family: monospace; }
+
+    .token-input-area { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+    .token-input-area p { font-size: 0.8rem; color: var(--text-dim); margin-bottom: 8px; }
+    .token-input-area input {
+      width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); font-size: 0.85rem; margin-bottom: 8px;
+    }
+    .token-input-area input:focus { outline: none; border-color: var(--wechat); }
+
+    /* ===== 涓诲簲鐢?===== */
+    .dashboard { display: none; }
+    .dashboard.show { display: block; }
+
+    /* === 瀹炴椂璧勬簮鏉?=== */
+    .resource-bar {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px;
+    }
+    @media (max-width: 600px) { .resource-bar { grid-template-columns: repeat(3, 1fr); } }
+    .res-chip {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; text-align: center; position: relative; overflow: hidden;
+    }
+    .res-chip::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); }
+    .res-chip.gold::before { background: #ffd700; }
+    .res-chip.exp::before { background: #845ef7; }
+    .res-chip.harvest::before { background: #ff922b; }
+    .res-chip.friend::before { background: #51cf66; }
+    .res-chip.voucher::before { background: #f783ac; }
+    .res-chip-label { font-size: 0.68rem; color: var(--text-dim); margin-bottom: 3px; }
+    .res-chip-val { font-size: 1.05rem; font-weight: 700; color: var(--text); }
+    .res-chip-delta { font-size: 0.68rem; margin-top: 2px; }
+    .delta-pos { color: #51cf66; }
+    .delta-neg { color: #ff6b6b; }
+    .res-mini-chart { height: 28px; margin-top: 5px; display: flex; align-items: flex-end; gap: 1px; }
+    .res-bar { flex: 1; background: #3ddc8422; border-radius: 1px 1px 0 0; min-height: 2px; }
+
+    /* === 缁忛獙鏉?=== */
+    .exp-progress-bar {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px;
+    }
+    .exp-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .exp-label { font-size: 0.8rem; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
+    .exp-nums { font-size: 0.8rem; color: var(--text); font-weight: 600; }
+    .exp-track { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+    .exp-fill {
+      height: 100%; background: linear-gradient(90deg, #845ef7, #a29bfe);
+      border-radius: 4px; transition: width 0.5s ease; position: relative;
+    }
+    .exp-fill::after {
+      content: ''; position: absolute; right: -1px; top: 50%; transform: translateY(-50%);
+      width: 10px; height: 10px; background: #a29bfe; border-radius: 50%; box-shadow: 0 0 6px #845ef7;
+    }
+
+    /* === 浣滅墿璁℃椂鍗?=== */
+    .crop-monitor {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); margin-bottom: 14px; overflow: hidden;
+    }
+    .section-header {
+      padding: 13px 16px 10px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-header h3 { font-size: 0.82rem; color: var(--text-dim); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .badge { background: #ff922b22; color: #ff922b; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; }
+    .badge.green { background: #3ddc8422; color: #3ddc84; }
+    .badge.purple { background: #845ef722; color: #845ef7; }
+    .badge.blue { background: #339af022; color: #339af0; }
+
+    .crop-timer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; padding: 12px; }
+    .crop-timer-card {
+      background: #0f1419; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; position: relative; overflow: hidden; transition: border-color 0.3s;
+    }
+    .crop-timer-card.ready { border-color: #3ddc84; background: #3ddc8411; animation: glow 2s ease-in-out infinite; }
+    @keyframes glow { 0%,100% { box-shadow: 0 0 0 0 #3ddc8422; } 50% { box-shadow: 0 0 10px 2px #3ddc8422; } }
+    .crop-timer-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .crop-timer-name { font-size: 0.82rem; font-weight: 600; display: flex; align-items: center; gap: 4px; }
+    .crop-timer-icon { width: 20px; height: 20px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; }
+    .crop-timer-status { font-size: 0.62rem; padding: 1px 5px; border-radius: 8px; }
+    .crop-timer-status.ready { background: #3ddc8422; color: #3ddc84; }
+    .crop-timer-status.growing { background: #ffd43b22; color: #ffd43b; }
+    .crop-timer-countdown { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 3px; }
+    .crop-timer-countdown.ready { color: #3ddc84; }
+    .crop-timer-time { font-size: 0.65rem; color: var(--text-dim); }
+    .crop-timer-progress { height: 3px; background: var(--border); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+    .crop-timer-progress-fill { height: 100%; border-radius: 2px; transition: width 1s linear; }
+    .crop-timer-empty { text-align: center; padding: 28px; color: var(--text-dim); font-size: 0.85rem; }
+
+    /* === 濂藉弸鍙伔 === */
+    .steal-monitor { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 14px; overflow: hidden; }
+    .steal-list { max-height: 260px; overflow-y: auto; }
+    .steal-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 16px;
+      border-bottom: 1px solid #2d374822; font-size: 0.82rem; transition: background 0.15s;
+    }
+    .steal-item:hover { background: #0f1419; }
+    .steal-item:last-child { border-bottom: none; }
+    .steal-avatar { font-size: 1.2rem; }
+    .steal-info { flex: 1; min-width: 0; }
+    .steal-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .steal-level { font-size: 0.68rem; color: var(--text-dim); }
+    .steal-crop { display: flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--text-dim); }
+    .steal-timer { text-align: right; min-width: 70px; }
+    .steal-timer.ready { color: #3ddc84; font-weight: 700; }
+    .steal-timer.waiting { color: #ffd43b; }
+    .steal-btn {
+      background: #51cf6622; color: #51cf66; border: none; border-radius: 6px;
+      padding: 5px 10px; font-size: 0.72rem; cursor: pointer; font-weight: 600;
+      transition: all 0.2s; white-space: nowrap;
+    }
+    .steal-btn:hover { background: #51cf6644; }
+    .steal-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* === 鏀惰彍鎻愰啋 === */
+    .harvest-alerts { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 14px; overflow: hidden; }
+    .harvest-alert-list { padding: 10px 14px; }
+    .harvest-alert-item {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+      border-radius: 8px; margin-bottom: 6px; background: #0f1419; border: 1px solid var(--border); font-size: 0.82rem;
+    }
+    .harvest-alert-item.imminent { border-color: #ffd43b; background: #ffd43b11; }
+    .harvest-alert-item.ready { border-color: #3ddc84; background: #3ddc8411; animation: glow 2s ease-in-out infinite; }
+    .harvest-alert-icon { font-size: 1.1rem; }
+    .harvest-alert-info { flex: 1; }
+    .harvest-alert-name { font-weight: 600; }
+    .harvest-alert-time { font-size: 0.68rem; color: var(--text-dim); }
+    .harvest-alert-countdown { font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 65px; text-align: right; }
+    .harvest-alert-countdown.imminent { color: #ffd43b; }
+    .harvest-alert-countdown.ready { color: #3ddc84; }
+    .harvest-alert-del { background: none; border: none; color: var(--text-dim); font-size: 1rem; cursor: pointer; padding: 2px 6px; }
+    .harvest-alert-del:hover { color: #ff6b6b; }
+
+    /* === 璧勬簮鍘嗗彶 === */
+    .history-chart { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 16px; margin-bottom: 14px; }
+    .history-chart h3 { font-size: 0.82rem; color: var(--text-dim); font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+    .history-bars { display: flex; gap: 3px; align-items: flex-end; height: 38px; }
+    .history-bar-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .history-bar { width: 100%; border-radius: 2px 2px 0 0; transition: height 0.4s; }
+    .history-bar.gold { background: linear-gradient(to top, #ffd70088, #ffd700); }
+    .history-bar.exp { background: linear-gradient(to top, #845ef788, #845ef7); }
+    .history-time { font-size: 0.58rem; color: var(--text-dim); margin-top: 2px; }
+
+    /* === 娣诲姞鍏ヨ处鎻愰啋 === */
+    .add-reminder-form { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 16px; margin-bottom: 14px; }
+    .add-reminder-form h3 { font-size: 0.82rem; color: var(--text-dim); font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+    .reminder-form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .reminder-form-row select, .reminder-form-row input[type="datetime-local"] {
+      padding: 7px 10px; background: #0f1419; border: 1px solid var(--border);
+      border-radius: 7px; color: #e8eaed; font-size: 0.82rem;
+    }
+    .reminder-form-row select:focus, .reminder-form-row input:focus { border-color: var(--accent); outline: none; }
+    .btn-add-reminder {
+      background: #ff922b22; color: #ff922b; border: 1px solid #ff922b44;
+      border-radius: 7px; padding: 7px 14px; font-size: 0.82rem;
+      cursor: pointer; font-weight: 600; transition: all 0.2s;
+    }
+    .btn-add-reminder:hover { background: #ff922b44; }
+
+    /* === 宸ュ叿鏍?=== */
+    .toolbar-row {
+      display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .tool-btn {
+      flex: 1; min-width: 80px; background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 10px; text-align: center;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .tool-btn:hover { border-color: var(--accent); background: var(--card-hover); transform: translateY(-2px); }
+    .tool-btn .icon { font-size: 1.6rem; margin-bottom: 5px; }
+    .tool-btn .label { font-size: 0.78rem; color: var(--text-dim); }
+
+    /* === 鑷姩妯″紡 === */
+    .auto-panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+    .auto-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .auto-row:last-child { border-bottom: none; }
+    .toggle { position: relative; width: 42px; height: 22px; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle .slider { position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 22px; transition: 0.3s; }
+    .toggle .slider::before { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s; }
+    .toggle input:checked + .slider { background: var(--accent); }
+    .toggle input:checked + .slider::before { transform: translateX(20px); }
+
+    /* === 鍐滃満鐧剧鍗＄墖 === */
+    .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .filter-btn { padding: 5px 13px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); font-size: 0.78rem; cursor: pointer; transition: all 0.2s; }
+    .filter-btn.active, .filter-btn:hover { background: #07c160; color: #fff; border-color: #07c160; }
+    .crops-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; padding: 14px; }
+    .crop-card { background: #1a2332; border-radius: 10px; padding: 13px; border: 1px solid #2d3748; transition: all 0.2s; }
+    .crop-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); border-color: #2d4a2d; }
+    .crop-name { font-size: 0.95rem; font-weight: 600; color: #fff; margin-bottom: 2px; }
+    .crop-category { font-size: 0.7rem; color: #6b7280; margin-bottom: 7px; }
+    .crop-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 7px; }
+    .crop-stats .label { font-size: 0.7rem; color: #6b7280; }
+    .crop-stats .value { font-size: 0.78rem; color: #e8eaed; }
+    .crop-efficiency { display: flex; gap: 4px; }
+    .eff-badge { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; background: #07c16022; color: #07c160; }
+    .eff-badge.exp { background: #ffd43b22; color: #ffd43b; }
+
+    /* === 鏀剁泭璁＄畻鍣?=== */
+    .calc-form { padding: 16px; max-width: 680px; margin: 0 auto; }
+    .calc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    @media (max-width: 500px) { .calc-row { grid-template-columns: 1fr; } }
+    .calc-group { display: flex; flex-direction: column; gap: 4px; }
+    .calc-group label { font-size: 0.78rem; color: #8b949e; }
+    .calc-group select, .calc-group input { padding: 8px 11px; background: #0f1419; border: 1px solid #2d3748; border-radius: 8px; color: #e8eaed; font-size: 0.88rem; }
+    .calc-results { padding: 0 16px 16px; }
+    .calc-result-item { display: flex; align-items: center; gap: 10px; padding: 11px; background: #1a2332; border-radius: 10px; margin-bottom: 7px; border: 1px solid #2d3748; }
+    .calc-result-item.best { border-color: #07c160; background: #07c16011; }
+    .result-rank { width: 26px; height: 26px; border-radius: 50%; background: #2d3748; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #e8eaed; font-size: 0.82rem; flex-shrink: 0; }
+    .calc-result-item.best .result-rank { background: #07c160; color: #fff; }
+    .result-name { font-weight: 600; color: #fff; margin-bottom: 3px; }
+    .result-stats { font-size: 0.75rem; color: #8b949e; }
+
+    /* === 绉嶆绛栫暐 === */
+    .strategy-section { padding: 16px; max-width: 680px; margin: 0 auto; }
+    .reco-list { list-style: none; padding: 0; margin-top: 14px; }
+    .reco-list li { padding: 11px; background: #1a2332; border-radius: 8px; margin-bottom: 7px; border-left: 3px solid #07c160; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; }
+
+    /* === 鍗忚鐗?=== */
+    .ws-status { padding: 16px; }
+    .ws-status-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #2d3748; }
+    .ws-dot { font-size: 0.8rem; padding: 2px 10px; border-radius: 10px; font-weight: 600; }
+    .ws-dot.online { background: #3ddc8422; color: #3ddc84; }
+    .ws-dot.offline { background: #2d3748; color: #6b7280; }
+
+    /* === Tab瀵艰埅 === */
+    .app-tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .app-tab { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); font-size: 0.82rem; cursor: pointer; transition: all 0.2s; }
+    .app-tab.active { background: var(--card); border-color: #07c160; color: #07c160; font-weight: 600; }
+
+    /* 閫氱敤 */
+    .app-tab-content { display: none; }
+    .app-tab-content.active { display: block; }
+    .toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 9px 18px; font-size: 0.85rem; transition: transform 0.3s; z-index: 1000; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.success { border-color: var(--accent); color: var(--accent); }
+    .toast.error { border-color: var(--danger); color: var(--danger); }
+    .user-bar { display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+    .user-info { display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+    .user-name { font-weight: 600; font-size: 0.95rem; }
+    .user-level { color: var(--accent2); font-size: 0.78rem; }
+    .section-empty { text-align: center; padding: 28px; color: var(--text-dim); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>馃崁 QQ鍐滃満鍔╂墜</h1>
+      <p>瀹炴椂鐩戞帶 路 鏅鸿兘鎻愰啋 路 鏀剁泭鍒嗘瀽</p>
+    </div>
+
+    <!-- ===== 鐧诲綍 ===== -->
+    <div class="login-card" id="loginCard">
+      <h2>馃攼 璐﹀彿鐧诲綍</h2>
+      <div class="login-tabs">
+        <button class="tab-btn wechat active" onclick="switchLoginTab('wechat')">馃挌 寰俊鐧诲綍</button>
+        <button class="tab-btn qq" onclick="switchLoginTab('qq')">馃尶 QQ鐧诲綍</button>
+      </div>
+
+      <div class="qr-panel active" id="wechatPanel">
+        <div class="qr-container">
+          <div class="qr-box" id="wechatQRBox">
+            <div class="placeholder" id="wechatPlaceholder">
+              <div class="icon">馃挌</div><div>鐐瑰嚮涓嬫柟鎸夐挳鐢熸垚QR鐮?/div>
+            </div>
+            <img id="wechatCanvas" style="display:none;width:200px;height:200px;border-radius:6px;" alt="QR鐮?>
+          </div>
+          <div id="wechatScanStatus" style="display:none"></div>
+          <p class="qr-hint" id="wechatHint">鐐瑰嚮 <strong>鐢熸垚寰俊QR鐮?/strong>锛岀敤寰俊鎵弿鍗冲彲鐧诲綍</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+            <button class="btn btn-wechat" id="genWechatBtn" onclick="generateWechatQR()">馃獎 鐢熸垚寰俊QR鐮?/button>
+          </div>
+          <div class="token-input-area">
+            <p>馃挕 澶囩敤锛氭敹鍒板井淇℃巿鏉冮€氱煡鍚庯紝鍦ㄦ杈撳叆鎺堟潈鐮?/p>
+            <input type="text" id="wechatTokenInput" placeholder="杈撳叆鎺堟潈鐮侊紝濡?ABC123XYZ">
+            <button class="btn btn-secondary" style="width:100%" onclick="submitWechatToken()">纭鎺堟潈</button>
+          </div>
+          <div class="wechat-note">
+            <div class="title">馃搵 鐧诲綍娴佺▼璇存槑</div>
+            <strong>鏂规硶涓€锛堟帹鑽愶級锛?/strong>鐐瑰嚮"鐢熸垚QR鐮?鍚庯紝鐢?strong>寰俊鎵竴鎵?/strong>鎵弿缃戦〉涓婄殑QR鐮?鈫?寰俊鍐呯偣鍑?鎺堟潈鐧诲綍" 鈫?鑷姩瀹屾垚<br><br>
+            <strong>鏂规硶浜岋細</strong>鍦ㄧ數鑴戜笂鎵撳紑寰俊锛?code>Win + W</code>锛夆啋 鎵句换鎰廞R鐮佽鎵嬫満寰俊鎵弿 鈫?澶嶅埗鎺堟潈鐮佺矘璐村埌涓婃柟杈撳叆妗?          </div>
+        </div>
+      </div>
+
+      <div class="qr-panel" id="qqPanel">
+        <div class="qr-container">
+          <div class="qr-box" id="qqQRBox">
+            <div class="placeholder" id="qqPlaceholder"><div class="icon">馃尶</div><div>鐐瑰嚮鎸夐挳鑾峰彇QR鐮?/div></div>
+          </div>
+          <div id="qqScanStatus" style="display:none"></div>
+          <p class="qr-hint" id="qqHint">鐐瑰嚮 <strong>鑾峰彇QQ QR鐮?/strong>锛岀敤鎵嬫満QQ鎵竴鎵?/p>
+          <button class="btn btn-primary" id="genQQBtn" onclick="generateQQQR()">馃獎 鑾峰彇QQ QR鐮?/button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 涓诲簲鐢?===== -->
+    <div class="dashboard" id="dashboard">
+      <!-- 鐢ㄦ埛淇℃伅鏍?-->
+      <div class="user-bar">
+        <div class="user-info">
+          <div class="avatar">馃尵</div>
+          <div>
+            <div class="user-name" id="userName">鍔犺浇涓?..</div>
+            <div class="user-level" id="userLevel">绛夌骇 0</div>
+          </div>
+        </div>
+        <button class="btn btn-danger" onclick="logout()" style="padding:7px 16px;font-size:0.8rem">鐧诲嚭</button>
+      </div>
+
+      <!-- 瀹炴椂璧勬簮鏉?-->
+      <div class="resource-bar" id="resourceBar">
+        <div class="res-chip gold">
+          <div class="res-chip-label">馃挵 閲戝竵</div>
+          <div class="res-chip-val" id="resGold">--</div>
+          <div class="res-chip-delta delta-pos" id="deltaGold">+0</div>
+          <div class="res-mini-chart" id="goldChart"></div>
+        </div>
+        <div class="res-chip exp">
+          <div class="res-chip-label">猸?缁忛獙</div>
+          <div class="res-chip-val" id="resExp">--</div>
+          <div class="res-chip-delta delta-pos" id="deltaExp">+0</div>
+          <div class="res-mini-chart" id="expChart"></div>
+        </div>
+        <div class="res-chip harvest">
+          <div class="res-chip-label">馃尵 鍙敹鑾?/div>
+          <div class="res-chip-val" id="resHarvest">--</div>
+          <div class="res-chip-delta" style="color:#ff922b" id="resReady">鍏ㄩ儴鐢熼暱涓?/div>
+        </div>
+        <div class="res-chip friend">
+          <div class="res-chip-label">馃懃 鍙伔濂藉弸</div>
+          <div class="res-chip-val" id="resSteal">--</div>
+          <div class="res-chip-delta" style="color:#51cf66" id="resStealReady">鐐瑰嚮鍒锋柊</div>
+        </div>
+        <div class="res-chip voucher">
+          <div class="res-chip-label">馃帿 鍏戞崲鍒?/div>
+          <div class="res-chip-val" id="resVoucher">--</div>
+          <div class="res-chip-delta" style="color:#f783ac" id="resVoucherHint">鏀惰棌澶囩敤</div>
+        </div>
+      </div>
+
+      <!-- 缁忛獙杩涘害鏉?-->
+      <div class="exp-progress-bar">
+        <div class="exp-row">
+          <span class="exp-label">猸?鍗囩骇杩涘害</span>
+          <span class="exp-nums" id="expNums">-- / --</span>
+        </div>
+        <div class="exp-track">
+          <div class="exp-fill" id="expFill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Tab鍒囨崲 -->
+      <div class="app-tabs">
+        <button class="app-tab active" onclick="switchAppTab('monitor')">馃搳 鐩戞帶鍙?/button>
+        <button class="app-tab" onclick="switchAppTab('crops')">馃尵 鍐滃満鐧剧</button>
+        <button class="app-tab" onclick="switchAppTab('calc')">馃М 鏀剁泭璁＄畻</button>
+        <button class="app-tab" onclick="switchAppTab('strategy')">馃搵 绉嶆绛栫暐</button>
+        <button class="app-tab" onclick="switchAppTab('farm')">馃敆 鍗忚鐗?/button>
+      </div>
+
+      <!-- ===== Tab: 鐩戞帶鍙?===== -->
+      <div id="tab-monitor" class="app-tab-content active">
+        <!-- 娣诲姞鍏ヨ处鎻愰啋 -->
+        <div class="add-reminder-form">
+          <h3>鈴?鏀惰彍鎻愰啋 <span style="font-size:0.7rem;color:var(--text-dim);font-weight:400">锛堟坊鍔犲埌鏈嶅姟鍣紝姘镐笉婕忔敹锛?/span></h3>
+          <div class="reminder-form-row">
+            <select id="reminderCropSelect"><option value="">閫夋嫨浣滅墿</option></select>
+            <input type="datetime-local" id="reminderPlantTime">
+            <button class="btn-add-reminder" onclick="addHarvestReminder()">鉃?娣诲姞鎻愰啋</button>
+          </div>
+        </div>
+
+        <!-- 鎴戠殑浣滅墿瀹炴椂璁℃椂 -->
+        <div class="crop-monitor">
+          <div class="section-header">
+            <h3>馃尡 鎴戠殑浣滅墿 <span class="badge green" id="cropReadyCount">0</span></h3>
+            <span style="font-size:0.7rem;color:var(--text-dim)" id="cropUpdateTime">鍔犺浇涓?..</span>
+          </div>
+          <div class="crop-timer-grid" id="cropTimerGrid">
+            <div class="crop-timer-empty">鈴?鍔犺浇浣滅墿鏁版嵁涓?..</div>
+          </div>
+        </div>
+
+        <!-- 鏈嶅姟鍣ㄦ敹鑿滄彁閱?-->
+        <div class="harvest-alerts">
+          <div class="section-header">
+            <h3>馃敂 鏀惰彍鎻愰啋 <span class="badge" id="serverAlertCount">0</span></h3>
+            <span style="font-size:0.7rem;color:var(--text-dim)">鏈嶅姟鍣ㄧ鎻愰啋</span>
+          </div>
+          <div class="harvest-alert-list" id="serverAlertList">
+            <div class="section-empty">鏆傛棤鎻愰啋锛屾坊鍔犱笂鏂逛綔鐗╁嵆鍙拷韪?/div>
+          </div>
+        </div>
+
+        <!-- 璧勬簮鍘嗗彶 -->
+        <div class="history-chart" id="historyChart">
+          <h3>馃搱 璧勬簮瓒嬪娍</h3>
+          <div class="history-bars" id="historyBars">
+            <div class="section-empty" style="padding:10px">鏆傛棤鍘嗗彶鏁版嵁</div>
+          </div>
+        </div>
+
+        <!-- 濂藉弸鍙伔瀹炴椂鐩戞帶 -->
+        <div class="steal-monitor">
+          <div class="section-header">
+            <h3>馃懃 濂藉弸鍙伔 <span class="badge green" id="stealableCount">0</span></h3>
+            <button onclick="refreshStealList()" style="background:none;border:none;color:#07c160;font-size:0.78rem;cursor:pointer;font-weight:600">馃攧 鍒锋柊</button>
+          </div>
+          <div class="steal-list" id="stealList">
+            <div class="section-empty">鈴?鍔犺浇濂藉弸鏁版嵁...</div>
+          </div>
+        </div>
+
+        <!-- 蹇嵎鎿嶄綔 -->
+        <div class="toolbar-row">
+          <div class="tool-btn" onclick="doAction('harvest')"><div class="icon">馃尵</div><div class="label">鏀惰幏</div></div>
+          <div class="tool-btn" onclick="doAction('water')"><div class="icon">馃挧</div><div class="label">娴囨按</div></div>
+          <div class="tool-btn" onclick="doAction('steal')"><div class="icon">馃</div><div class="label">鍋疯彍</div></div>
+          <div class="tool-btn" onclick="doAction('refresh')"><div class="icon">馃攧</div><div class="label">鍒锋柊</div></div>
+        </div>
+
+        <!-- 鑷姩妯″紡 -->
+        <div class="auto-panel">
+          <div class="section-header" style="border:none;padding:0 0 10px">
+            <h3>鈿?鑷姩妯″紡</h3>
+          </div>
+          <div class="auto-row">
+            <span>鑷姩鏀惰幏</span>
+            <label class="toggle">
+              <input type="checkbox" id="autoHarvest" onchange="toggleAuto('autoHarvest')">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="auto-row">
+            <span>鑷姩娴囨按</span>
+            <label class="toggle">
+              <input type="checkbox" id="autoWater" onchange="toggleAuto('autoWater')">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="auto-row">
+            <span>鑷姩鍋疯彍</span>
+            <label class="toggle">
+              <input type="checkbox" id="autoSteal" onchange="toggleAuto('autoSteal')">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== Tab: 鍐滃満鐧剧 ===== -->
+      <div id="tab-crops" class="app-tab-content">
+        <div class="filter-bar">
+          <button class="filter-btn active" onclick="filterCrops('all', this)">鍏ㄩ儴</button>
+          <button class="filter-btn" onclick="filterCrops('鏅€?, this)">鏅€?/button>
+          <button class="filter-btn" onclick="filterCrops('蹇€?, this)">蹇€?/button>
+          <button class="filter-btn" onclick="filterCrops('绋€鏈?, this)">绋€鏈?/button>
+          <button class="filter-btn" onclick="filterCrops('鍦熷湴', this)">楂樼骇鍦熷湴</button>
+        </div>
+        <div id="cropsGrid" class="crops-grid"></div>
+      </div>
+
+      <!-- ===== Tab: 鏀剁泭璁＄畻 ===== -->
+      <div id="tab-calc" class="app-tab-content">
+        <div class="calc-form">
+          <form id="calcForm">
+            <div class="calc-row">
+              <div class="calc-group">
+                <label>鍦熷湴绫诲瀷</label>
+                <select id="landTypeSelect">
+                  <option value="normal">鏅€氬湡鍦?/option>
+                  <option value="red">绾㈠湡鍦帮紙+50%缁忛獙锛?/option>
+                  <option value="black">榛戝湡鍦帮紙+100%缁忛獙锛?/option>
+                  <option value="gold">閲戝湡鍦帮紙+200%缁忛獙锛?/option>
+                </select>
+              </div>
+              <div class="calc-group">
+                <label>鍖栬偉绫诲瀷</label>
+                <select id="fertSelect">
+                  <option value="none">涓嶄娇鐢?/option>
+                  <option value="basic">鏅€氬寲鑲ワ紙-30%鏃堕棿锛?/option>
+                  <option value="organic">鏈夋満鍖栬偉锛?50%缁忛獙锛?/option>
+                  <option value="premium">楂樼骇鍖栬偉锛?50%鏃堕棿+鍙屽€嶇粡楠岋級</option>
+                </select>
+              </div>
+            </div>
+            <div class="calc-row">
+              <div class="calc-group" style="flex-direction:row;align-items:center;gap:8px">
+                <input type="checkbox" id="premiumFertCheck">
+                <label style="margin:0;font-size:0.82rem">楂樼骇鑲ヨ繛缁柦鑲ワ紙闃插伔锛?/label>
+              </div>
+              <button type="submit" class="btn btn-primary" style="padding:9px 18px;font-size:0.85rem">馃М 璁＄畻鏈€浼樹綔鐗?/button>
+            </div>
+          </form>
+        </div>
+        <div id="calcResults" class="calc-results"></div>
+      </div>
+
+      <!-- ===== Tab: 绉嶆绛栫暐 ===== -->
+      <div id="tab-strategy" class="app-tab-content">
+        <div class="strategy-section">
+          <div class="calc-row">
+            <div class="calc-group">
+              <label>鐩爣</label>
+              <select id="goalSelect">
+                <option value="gold">馃挵 璧氶噾甯?/option>
+                <option value="level">猸?鍐茬瓑绾?/option>
+                <option value="balance">鈿栵笍 鍧囪　鍙戝睍</option>
+              </select>
+            </div>
+            <div class="calc-group">
+              <label>鍙敤閲戝竵</label>
+              <input type="number" id="budgetInput" placeholder="渚嬪 10000" value="10000">
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="showStrategy()" style="width:100%;padding:9px;border-radius:8px;font-size:0.88rem;margin-bottom:14px">馃搵 鐢熸垚绉嶆璁″垝</button>
+          <div id="strategyResults"></div>
+        </div>
+      </div>
+
+      <!-- ===== Tab: 鍗忚鐗?===== -->
+            <!-- ===== Tab: 真实模式 ===== -->
+      <div id="tab-realmode" class="app-tab-content">
+        <div class="auto-panel" style="margin-bottom:14px">
+          <div class="section-header" style="border:none;padding:0 0 10px">
+            <h3>🔗 真实协议模式</h3>
+          </div>
+          <div style="color:var(--text-dim);font-size:0.82rem;line-height:1.7;margin-bottom:14px">
+            接入真实 QQ 农场协议，获取真实农场数据。<br>
+            ⚠️ <strong>封号风险提示</strong>：腾讯可检测非官方客户端，建议仅用小号。
+          </div>
+
+          <!-- 模式切换 -->
+          <div class="auto-row">
+            <span>当前模式</span>
+            <span id="modeDisplay" style="font-weight:700;color:var(--accent)">模拟模式</span>
+          </div>
+          <div class="auto-row">
+            <span>真实连接</span>
+            <span class="ws-dot offline" id="realConnStatus">未连接</span>
+          </div>
+
+          <!-- Cookie 注入 -->
+          <div style="margin-top:14px">
+            <h3 style="font-size:0.82rem;color:var(--text-dim);margin-bottom:8px">🍪 Cookie 登录（推荐）</h3>
+            <p style="font-size:0.75rem;color:var(--text-dim);margin-bottom:8px;line-height:1.6">
+              1. 浏览器打开 QQ 农场网页版<br>
+              2. F12 → Network → 找到请求 → 复制 Cookie 请求头<br>
+              3. 粘贴到下方输入框 → 点击"登录"
+            </p>
+            <textarea id="cookieInput" placeholder="粘贴 Cookie 字符串..." style="width:100%;height:60px;padding:8px;background:#0f1419;border:1px solid var(--border);border-radius:7px;color:#e8eaed;font-size:0.82rem;resize:vertical;margin-bottom:8px"></textarea>
+            <button class="btn btn-primary" style="width:100%" onclick="loginWithCookie()">🍪 使用 Cookie 登录</button>
+          </div>
+
+          <!-- 切换模式 -->
+          <div style="margin-top:14px;display:flex;gap:10px">
+            <button class="btn btn-secondary" style="flex:1" onclick="switchMode('simulation')">🎮 模拟模式</button>
+            <button class="btn btn-primary" style="flex:1" onclick="switchMode('real')">🔗 真实模式</button>
+          </div>
+        </div>
+      </div>
+    <div id="tab-farm" class="app-tab-content">
+        <div class="ws-status">
+          <h3 style="font-size:0.82rem;color:var(--text-dim);margin-bottom:12px">馃敆 鍗忚杩炴帴鐘舵€?/h3>
+          <div class="ws-status-item">
+            <span>QQ ws-keeper</span>
+            <span class="ws-dot offline" id="wsQQStatus">鏈繛鎺?/span>
+          </div>
+          <div class="ws-status-item">
+            <span>寰俊 ws-keeper</span>
+            <span class="ws-dot offline" id="wsWXStatus">鏈繛鎺?/span>
+          </div>
+          <p style="font-size:0.72rem;color:var(--text-dim);margin-top:10px;line-height:1.6">
+            鈿狅笍 鍗忚杩炴帴浣跨敤鑵捐绉佹湁鎺ュ彛锛屽瓨鍦ㄥ皝鍙烽闄┿€傚綋鍓嶄负妯℃嫙鏁版嵁妯″紡锛屼緵鍙傝€冦€?          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ====== 鍏ㄥ眬鐘舵€?======
+    let currentQR = null;
+    let currentCookies = null;
+    let wechatQRCode = null;
+    let wechatPollTimer = null;
+    let qqPollTimer = null;
+    let monitorTimer = null;
+    let reminderTimer = null;
+    let stealTimer = null;
+    let cropsLoaded = false;
+    let cropsData = null;
+    let lastGold = 0;
+    let lastExp = 0;
+    let resourceHistoryData = [];
+
+    // ====== Toast ======
+    function showToast(msg, type = 'success') {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.className = `toast ${type} show`;
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    // ====== 鐧诲綍Tab ======
+    function switchLoginTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelector(`.tab-btn.${tab}`).classList.add('active');
+      document.querySelectorAll('.qr-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(`${tab}Panel`).classList.add('active');
+    }
+
+    // ====== App Tab ======
+    function switchAppTab(name) {
+      document.querySelectorAll('.app-tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.app-tab').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + name)?.classList.add('active');
+      document.querySelector(`.app-tab[onclick="switchAppTab('${name}')"]`)?.classList.add('active');
+
+      if (name === 'crops' && !cropsLoaded) loadCropsData();
+      if (name === 'calc') initCalculator();
+      if (name === 'strategy') showStrategy();
+      if (name === 'farm') updateWSStatus();
+    }
+
+    // ====== 寰俊QR鐮?======
+    async function generateWechatQR() {
+      const btn = document.getElementById('genWechatBtn');
+      btn.disabled = true; btn.textContent = '鐢熸垚涓?..';
+      try {
+        const res = await fetch('/api/wechat/qr/generate', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          wechatQRCode = data.qrCode;
+          document.getElementById('wechatPlaceholder').style.display = 'none';
+          const canvas = document.getElementById('wechatCanvas');
+          canvas.style.display = 'flex'; canvas.style.alignItems = 'center'; canvas.style.justifyContent = 'center';
+          canvas.src = data.qrCode.dataUri;
+          showWechatStatus('waiting', '绛夊緟寰俊鎵爜...');
+          startWechatPoll(data.qrCode.sceneId);
+          btn.textContent = '馃攧 鍒锋柊QR鐮?; btn.disabled = false;
+        } else { showToast(data.error || '鐢熸垚QR鐮佸け璐?, 'error'); btn.disabled = false; btn.textContent = '閲嶈瘯'; }
+      } catch { showToast('缃戠粶閿欒锛岃閲嶈瘯', 'error'); btn.disabled = false; btn.textContent = '閲嶈瘯'; }
+    }
+
+    function showWechatStatus(type, msg) {
+      const el = document.getElementById('wechatScanStatus');
+      el.style.display = 'flex';
+      const dots = '<div class="dot-anim"><span></span><span></span><span></span></div>';
+      const map = { waiting: `<div class="scan-status waiting">${msg} ${dots}</div>`,
+        scanned: `<div class="scan-status scanned">鉁?宸叉壂鐮侊紝璇峰湪寰俊涓‘璁ゆ巿鏉?/div>`,
+        success: `<div class="scan-status success">馃帀 鎺堟潈鎴愬姛锛佹鍦ㄨ烦杞?..</div>`,
+        expired: `<div class="scan-status expired">鈿狅笍 QR鐮佸凡杩囨湡锛岃閲嶆柊鐢熸垚</div>` };
+      el.innerHTML = map[type] || '';
+    }
+
+    function startWechatPoll(sceneId) {
+      if (wechatPollTimer) clearInterval(wechatPollTimer);
+      wechatPollTimer = setInterval(async () => {
+        try {
+          const res = await fetch(`/api/wechat/qr/status?sceneId=${sceneId}`);
+          const data = await res.json();
+          if (data.status === 'scanned') showWechatStatus('scanned');
+          else if (data.status === 'confirmed') { showWechatStatus('success'); clearInterval(wechatPollTimer); setTimeout(() => showDashboard(), 800); }
+          else if (data.status === 'expired') { showWechatStatus('expired'); clearInterval(wechatPollTimer); }
+        } catch {}
+      }, 2000);
+    }
+
+    async function submitWechatToken() {
+      const token = document.getElementById('wechatTokenInput').value.trim();
+      if (!token) { showToast('璇疯緭鍏ユ巿鏉冪爜', 'error'); return; }
+      try {
+        const res = await fetch('/api/wechat/token/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+        const data = await res.json();
+        if (data.success) { showToast('鎺堟潈鎴愬姛锛?); showDashboard(); }
+        else { showToast(data.error || '鎺堟潈鐮佹棤鏁?, 'error'); }
+      } catch { showToast('缃戠粶閿欒', 'error'); }
+    }
+
+    // ====== QQ QR鐮?======
+    async function generateQQQR() {
+      const btn = document.getElementById('genQQBtn');
+      btn.disabled = true; btn.textContent = '鐢熸垚涓?..';
+      try {
+        const res = await fetch('/api/qq/qr/generate', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          currentQR = data.sig; currentCookies = data.cookies;
+          document.getElementById('qqPlaceholder').style.display = 'none';
+          document.getElementById('qqQRBox').innerHTML = `<img src="${data.dataUri}" alt="QQ QR鐮? style="width:200px;height:200px;border-radius:6px;">`;
+          showQQStatus('waiting');
+          startQQPoll();
+          btn.textContent = '馃攧 鍒锋柊QR鐮?; btn.disabled = false;
+        } else { showToast('鐢熸垚QR鐮佸け璐?, 'error'); btn.disabled = false; btn.textContent = '閲嶈瘯'; }
+      } catch { showToast('缃戠粶閿欒', 'error'); btn.disabled = false; btn.textContent = '閲嶈瘯'; }
+    }
+
+    function showQQStatus(type) {
+      const el = document.getElementById('qqScanStatus');
+      el.style.display = 'flex';
+      const dots = '<div class="dot-anim"><span></span><span></span><span></span></div>';
+      const map = { waiting: `<div class="scan-status waiting">绛夊緟QQ鎵爜... ${dots}</div>`,
+        scanned: `<div class="scan-status scanned">鉁?宸叉壂鐮侊紝绛夊緟纭...</div>`,
+        success: `<div class="scan-status success">馃帀 鐧诲綍鎴愬姛锛?/div>`,
+        expired: `<div class="scan-status expired">鈿狅笍 QR鐮佸凡杩囨湡</div>` };
+      el.innerHTML = map[type] || '';
+    }
+
+    async function startQQPoll() {
+      if (qqPollTimer) clearInterval(qqPollTimer);
+      qqPollTimer = setInterval(async () => {
+        if (!currentQR) return;
+        try {
+          const res = await fetch('/api/qq/qr/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sig: currentQR, cookies: currentCookies }) });
+          const data = await res.json();
+          if (data.success) { clearInterval(qqPollTimer); showQQStatus('success'); setTimeout(() => showDashboard(), 800); }
+          else if (data.status === 'scanned') showQQStatus('scanned');
+          else if (data.status === 'expired') { showQQStatus('expired'); clearInterval(qqPollTimer); }
+        } catch {}
+      }, 3000);
+    }
+
+    // ====== 浠〃鐩?======
+    async function checkLoginStatus() {
+      try {
+        const res = await fetch('/api/login/status');
+        const data = await res.json();
+        if (data.isLoggedIn) showDashboard();
+      } catch {}
+    }
+
+    function showDashboard() {
+      document.getElementById('loginCard').style.display = 'none';
+      document.getElementById('dashboard').classList.add('show');
+      startMonitor();
+      startReminderLoop();
+      loadCropsData();
+      refreshStealList();
+    }
+
+    // ====== 鏍稿績鐩戞帶寰幆 ======
+    function startMonitor() {
+      loadFarmData();
+      if (monitorTimer) clearInterval(monitorTimer);
+      monitorTimer = setInterval(loadFarmData, 10000); // 姣?0绉掑埛鏂?    }
+
+    async function loadFarmData() {
+      try {
+        const res = await fetch('/api/farm/data');
+        if (res.status === 401) { location.reload(); return; }
+        const data = await res.json();
+        updateResourceBar(data);
+        updateCropTimers(data);
+        if (data.resourceHistory) updateHistoryChart(data.resourceHistory);
+        lastGold = data.user?.gold || lastGold;
+        lastExp = data.user?.exp || lastExp;
+        document.getElementById('cropUpdateTime').textContent = '鏇存柊: ' + new Date().toLocaleTimeString();
+      } catch (err) { console.error('鍔犺浇鍐滃満鏁版嵁澶辫触', err); }
+    }
+
+    function updateResourceBar(data) {
+      const u = data.user || {};
+      const gold = u.gold || 0;
+      const exp = u.exp || 0;
+      const level = u.level || 0;
+      const nextExp = u.nextLevelExp || 100000;
+      const expProgress = u.expProgress || Math.round((exp / nextExp) * 100);
+
+      document.getElementById('userName').textContent = u.nickName || '鍐滃満鐜╁';
+      document.getElementById('userLevel').textContent = '绛夌骇 ' + level;
+
+      // 璧勬簮鏁板€?      document.getElementById('resGold').textContent = formatNum(gold);
+      document.getElementById('resExp').textContent = formatNum(exp);
+      document.getElementById('resVoucher').textContent = (u.voucher !== undefined ? u.voucher : '--');
+
+      // 鍙樺寲閲?      const goldDelta = gold - lastGold;
+      const expDelta = exp - lastExp;
+      const deltaEl = document.getElementById('deltaGold');
+      if (deltaEl) {
+        deltaEl.textContent = (goldDelta >= 0 ? '+' : '') + formatNum(goldDelta);
+        deltaEl.className = 'res-chip-delta ' + (goldDelta >= 0 ? 'delta-pos' : 'delta-neg');
+      }
+      const expDeltaEl = document.getElementById('deltaExp');
+      if (expDeltaEl) {
+        expDeltaEl.textContent = (expDelta >= 0 ? '+' : '') + formatNum(expDelta);
+        expDeltaEl.className = 'res-chip-delta ' + (expDelta >= 0 ? 'delta-pos' : 'delta-neg');
+      }
+
+      // 鍙敹鑾?& 鍙伔
+      const farm = data.farm || {};
+      const readyCount = farm.readyCount || (farm.crops || []).filter(c => c.status === 'ready').length;
+      const totalCrops = farm.usedLand || (farm.crops || []).length;
+      document.getElementById('resHarvest').textContent = readyCount + '/' + totalCrops;
+      document.getElementById('resReady').textContent = readyCount > 0 ? '鍙敹鑾凤紒' : '鍏ㄩ儴鐢熼暱涓?;
+
+      // 缁忛獙杩涘害
+      document.getElementById('expNums').textContent = formatNum(exp) + ' / ' + formatNum(nextExp);
+      document.getElementById('expFill').style.width = Math.min(100, expProgress) + '%';
+    }
+
+    function updateCropTimers(data) {
+      const farm = data.farm || {};
+      const crops = farm.crops || [];
+      const readyCount = crops.filter(c => c.status === 'ready').length;
+      document.getElementById('cropReadyCount').textContent = readyCount;
+
+      const grid = document.getElementById('cropTimerGrid');
+      if (!crops.length) {
+        grid.innerHTML = '<div class="crop-timer-empty">鏆傛棤浣滅墿锛屽紑濮嬬妞嶅惂锛?/div>';
+        return;
+      }
+
+      grid.innerHTML = crops.map(c => {
+        const isReady = c.status === 'ready';
+        const progress = c.progress || 0;
+        const remaining = c.harvestAt ? c.harvestAt - Date.now() : 0;
+        const countdown = isReady ? '鍙敹鑾凤紒' : formatCountdown(remaining);
+        const harvestTime = c.harvestAt ? new Date(c.harvestAt).toLocaleTimeString() : '--:--';
+        const progressColor = isReady ? '#3ddc84' : progress > 75 ? '#ffd43b' : '#845ef7';
+        const textColor = isReady ? '#3ddc84' : '#e8eaed';
+
+        return `
+          <div class="crop-timer-card ${isReady ? 'ready' : ''}">
+            <div class="crop-timer-top">
+              <span class="crop-timer-name">
+                <span class="crop-timer-icon" style="background:${c.color || '#3ddc84'}22">${c.icon || '馃尡'}</span>
+                ${c.cropName || '浣滅墿'}
+              </span>
+              <span class="crop-timer-status ${isReady ? 'ready' : 'growing'}">${isReady ? '鍙敹' : '鐢熼暱涓?}</span>
+            </div>
+            <div class="crop-timer-countdown ${isReady ? 'ready' : ''}" style="color:${textColor}">${countdown}</div>
+            <div class="crop-timer-time">鎴愮啛: ${harvestTime}</div>
+            <div class="crop-timer-progress">
+              <div class="crop-timer-progress-fill" style="width:${progress}%;background:${progressColor}"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function formatCountdown(ms) {
+      if (ms <= 0) return '鍙敹鑾凤紒';
+      const h = Math.floor(ms / 3600000);
+      const m = Math.floor((ms % 3600000) / 60000);
+      const s = Math.floor((ms % 60000) / 1000);
+      if (h > 0) return `${h}灏忔椂${m}鍒哷;
+      if (m > 0) return `${m}鍒?{s}绉抈;
+      return `${s}绉抈;
+    }
+
+    function formatNum(n) {
+      if (!n && n !== 0) return '--';
+      if (n >= 1e8) return (n / 1e8).toFixed(1) + '浜?;
+      if (n >= 1e4) return (n / 1e4).toFixed(1) + 'w';
+      return n.toLocaleString();
+    }
+
+    // ====== 鍘嗗彶鍥捐〃 ======
+    function updateHistoryChart(history) {
+      if (!history || !history.length) return;
+      resourceHistoryData = history;
+      const el = document.getElementById('historyBars');
+      const maxGold = Math.max(...history.map(h => h.gold));
+      const maxExp = Math.max(...history.map(h => h.exp));
+      el.innerHTML = history.slice(-12).map((h, i) => {
+        const goldH = maxGold > 0 ? Math.round((h.gold / maxGold) * 100) : 0;
+        const expH = maxExp > 0 ? Math.round((h.exp / maxExp) * 100) : 0;
+        const time = new Date(h.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return `
+          <div class="history-bar-group">
+            <div style="display:flex;gap:2px;align-items:flex-end;width:100%;height:38px">
+              <div class="history-bar gold" style="height:${goldH}%"></div>
+              <div class="history-bar exp" style="height:${expH}%"></div>
+            </div>
+            <div class="history-time">${time}</div>
+          </div>`;
+      }).join('');
+    }
+
+    // ====== 濂藉弸鍙伔 ======
+    function startStealLoop() {
+      refreshStealList();
+      if (stealTimer) clearInterval(stealTimer);
+      stealTimer = setInterval(refreshStealList, 15000);
+    }
+
+    async function refreshStealList() {
+      try {
+        const res = await fetch('/api/friends/alerts');
+        const data = await res.json();
+        const friends = data.friends || [];
+        const stealable = friends.filter(f => f.canSteal);
+        document.getElementById('stealableCount').textContent = stealable.length;
+        document.getElementById('resSteal').textContent = stealable.length;
+        document.getElementById('resStealReady').textContent = stealable.length > 0 ? '鏈夊彲鍋凤紒' : '鏆傛棤';
+
+        const list = document.getElementById('stealList');
+        if (!friends.length) {
+          list.innerHTML = '<div class="section-empty">鏆傛棤濂藉弸鏁版嵁</div>';
+          return;
+        }
+        list.innerHTML = friends.map(f => `
+          <div class="steal-item">
+            <span class="steal-avatar">${f.icon || '馃懁'}</span>
+            <div class="steal-info">
+              <div class="steal-name">${f.nickName}</div>
+              <div class="steal-level">Lv.${f.level} 路 <span class="steal-crop">${f.cropName || ''}</span></div>
+            </div>
+            <div class="steal-timer ${f.canSteal ? 'ready' : 'waiting'}">${f.remainingText || '--'}</div>
+            <button class="steal-btn" ${f.canSteal ? '' : 'disabled'} onclick="doAction('steal')">鍋?/button>
+          </div>`).join('');
+      } catch { console.error('鍔犺浇濂藉弸鏁版嵁澶辫触'); }
+    }
+
+    // ====== 鏈嶅姟鍣ㄦ敹鑿滄彁閱?======
+    async function loadServerReminders() {
+      try {
+        const res = await fetch('/api/reminders/pending');
+        const data = await res.json();
+        const pending = data.pending || [];
+        document.getElementById('serverAlertCount').textContent = pending.length;
+        const list = document.getElementById('serverAlertList');
+        if (!pending.length) {
+          list.innerHTML = '<div class="section-empty">鏆傛棤鎻愰啋锛屾坊鍔犱笂鏂逛綔鐗╁嵆鍙拷韪?/div>';
+          return;
+        }
+        list.innerHTML = pending.map(r => {
+          const isReady = r.isReady;
+          const isImminent = !isReady && r.remainingMs < 300000; // 5鍒嗛挓鍐?          const countdown = isReady ? '馃帀 鍙敹鑾凤紒' : formatCountdown(r.remainingMs);
+          const harvestTime = new Date(r.harvestAt).toLocaleTimeString();
+          const statusClass = isReady ? 'ready' : isImminent ? 'imminent' : '';
+          const countdownClass = isReady ? 'ready' : isImminent ? 'imminent' : '';
+          return `
+            <div class="harvest-alert-item ${statusClass}">
+              <span class="harvest-alert-icon">${r.icon || '馃尡'}</span>
+              <div class="harvest-alert-info">
+                <div class="harvest-alert-name">${r.cropName}</div>
+                <div class="harvest-alert-time">鎴愮啛: ${harvestTime}</div>
+              </div>
+              <span class="harvest-alert-countdown ${countdownClass}">${countdown}</span>
+              <button class="harvest-alert-del" onclick="deleteReminder('${r.id}')" title="鍒犻櫎">脳</button>
+            </div>`;
+        }).join('');
+      } catch { console.error('鍔犺浇鎻愰啋澶辫触'); }
+    }
+
+    async function addHarvestReminder() {
+      const cropName = document.getElementById('reminderCropSelect')?.value;
+      const plantedStr = document.getElementById('reminderPlantTime')?.value;
+      if (!cropName) { showToast('璇烽€夋嫨浣滅墿', 'error'); return; }
+      const plantedAt = plantedStr ? new Date(plantedStr).getTime() : Date.now();
+      try {
+        const res = await fetch('/api/reminders', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cropName, plantedAt })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`${cropName} 鎻愰啋宸叉坊鍔狅紒`);
+          loadServerReminders();
+          document.getElementById('reminderPlantTime').value = '';
+        } else { showToast(data.error || '娣诲姞澶辫触', 'error'); }
+      } catch { showToast('娣诲姞澶辫触', 'error'); }
+    }
+
+    async function deleteReminder(id) {
+      try {
+        await fetch(`/api/reminders/${id}`, { method: 'DELETE' });
+        loadServerReminders();
+      } catch {}
+    }
+
+    function startReminderLoop() {
+      loadServerReminders();
+      if (reminderTimer) clearInterval(reminderTimer);
+      reminderTimer = setInterval(loadServerReminders, 5000);
+    }
+
+    // ====== 鎿嶄綔 ======
+    async function doAction(action) {
+      const labels = { harvest: '鏀惰幏', water: '娴囨按', steal: '鍋疯彍', refresh: '鍒锋柊' };
+      try {
+        const res = await fetch('/api/farm/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+        const data = await res.json();
+        if (data.success) {
+          showToast(labels[action] + '瀹屾垚锛?);
+          if (action === 'steal') refreshStealList();
+          else loadFarmData();
+        } else { showToast(data.error || labels[action] + '澶辫触', 'error'); }
+      } catch { showToast('鎿嶄綔澶辫触', 'error'); }
+    }
+
+    async function toggleAuto(mode) {
+      const enabled = document.getElementById(mode).checked;
+      const names = { autoHarvest: '鏀惰幏', autoWater: '娴囨按', autoSteal: '鍋疯彍' };
+      try {
+        await fetch('/api/auto/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled, mode }) });
+        showToast(enabled ? `鑷姩${names[mode]}宸插紑鍚痐 : '宸插叧闂?);
+      } catch { showToast('璁剧疆澶辫触', 'error'); }
+    }
+
+    async function logout() {
+      try { await fetch('/api/logout', { method: 'POST' }); location.reload(); } catch { showToast('鐧诲嚭澶辫触', 'error'); }
+    }
+
+    // ====== 鍐滃満鐧剧 ======
+    async function loadCropsData() {
+      try {
+        const res = await fetch('/api/crops');
+        cropsData = await res.json();
+        cropsLoaded = true;
+        populateReminderSelect();
+        renderCropsGrid(cropsData.crops || []);
+      } catch (err) { console.error('鍔犺浇浣滅墿鏁版嵁澶辫触', err); }
+    }
+
+    function populateReminderSelect() {
+      const sel = document.getElementById('reminderCropSelect');
+      if (!sel || sel.options.length > 1) return;
+      (cropsData.crops || []).forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.name;
+        opt.textContent = `${c.icon || ''} ${c.name} (${c.growthMinutes || 60}鍒嗛挓)`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderCropsGrid(crops) {
+      const container = document.getElementById('cropsGrid');
+      if (!container) return;
+      if (!crops.length) { container.innerHTML = '<div class="section-empty">鏆傛棤浣滅墿鏁版嵁</div>'; return; }
+      container.innerHTML = crops.map(c => {
+        const goldPh = ((c.baseGold || 0) / ((c.growthMinutes || 60) / 60)).toFixed(1);
+        const expPh = ((c.baseExp || 0) / ((c.growthMinutes || 60) / 60)).toFixed(1);
+        return `
+          <div class="crop-card" style="border-left: 3px solid ${c.color || '#3ddc84'}">
+            <div class="crop-name">${c.icon || '馃尡'} ${c.name}</div>
+            <div class="crop-category">${c.category || '鏅€?}</div>
+            <div class="crop-stats">
+              <div><span class="label">鎴愭湰</span><span class="value">馃挵${c.cost || 0}</span></div>
+              <div><span class="label">鏀剁泭</span><span class="value">馃獧${c.baseGold || 0}</span></div>
+              <div><span class="label">缁忛獙</span><span class="value">猸?{c.baseExp || 0}</span></div>
+              <div><span class="label">鏃堕棿</span><span class="value">鈴?{c.growthMinutes || 60}鍒?/span></div>
+            </div>
+            <div class="crop-efficiency">
+              <span class="eff-badge">馃挵${goldPh}/h</span>
+              <span class="eff-badge exp">猸?{expPh}/h</span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function filterCrops(category, btn) {
+      document.querySelectorAll('.filter-btn').forEach(el => el.classList.remove('active'));
+      btn.classList.add('active');
+      if (!cropsData) return;
+      const all = cropsData.crops || [];
+      const filtered = category === 'all' ? all : all.filter(c => (c.category || '').includes(category) || (c.name || '').includes(category));
+      renderCropsGrid(filtered);
+    }
+
+    // ====== 鏀剁泭璁＄畻 ======
+    function initCalculator() {
+      document.getElementById('calcForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const landType = document.getElementById('landTypeSelect')?.value || 'normal';
+        const fertId = document.getElementById('fertSelect')?.value || 'none';
+        const usePremium = document.getElementById('premiumFertCheck')?.checked || false;
+        try {
+          const res = await fetch('/api/crops/ranking', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ landType, fertilizerId: fertId, usePremiumFertilizer: usePremium })
+          });
+          const data = await res.json();
+          const ranked = (data.goldRank || []).slice(0, 5);
+          const container = document.getElementById('calcResults');
+          if (!container) return;
+          container.innerHTML = ranked.map((r, i) => `
+            <div class="calc-result-item ${i === 0 ? 'best' : ''}">
+              <div class="result-rank">${i + 1}</div>
+              <div>
+                <div class="result-name">${r.icon || '馃尡'} ${r.name} <span style="font-size:0.7rem;color:#6b7280">(${r.category})</span></div>
+                <div class="result-stats">
+                  鎴愭湰: 馃挵${r.totalCost} | 鍑€鏀剁泭: 馃獧${r.netProfit} | ROI: ${r.ROI}%
+                  | 馃挵${r.goldPerHour}/h | 猸?{r.expPerHour}/h
+                </div>
+              </div>
+            </div>`).join('');
+        } catch { showToast('璁＄畻澶辫触', 'error'); }
+      });
+    }
+
+    // ====== 绉嶆绛栫暐 ======
+    async function showStrategy() {
+      if (!cropsData) { await loadCropsData(); }
+      const goal = document.getElementById('goalSelect')?.value || 'balance';
+      const budget = parseInt(document.getElementById('budgetInput')?.value || '10000');
+      const landCount = 12;
+
+      try {
+        const res = await fetch('/api/crops/ranking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ landType: 'normal', fertilizerId: 'none' }) });
+        const data = await res.json();
+        const goalLabel = { gold: '馃挵 璧氶噾甯?, level: '猸?鍐茬瓑绾?, balance: '鈿栵笍 鍧囪　鍙戝睍' }[goal];
+        const ranked = (goal === 'level' ? data.expRank : goal === 'gold' ? data.goldRank : data.all.sort((a, b) => parseFloat(b.efficiencyScore) - parseFloat(a.efficiencyScore)));
+        const top3 = ranked.slice(0, 3);
+
+        const container = document.getElementById('strategyResults');
+        if (!container) return;
+        container.innerHTML = `
+          <h3 style="color:#e8eaed;margin-bottom:12px;font-size:0.9rem">${goalLabel} 鎺ㄨ崘鏂规锛堥绠?${formatNum(budget)} 閲戝竵锛?{landCount}鍧楀湴锛?/h3>
+          <ul class="reco-list">
+            ${top3.map((r, i) => {
+              const canAfford = Math.floor(budget / (r.totalCost || r.cost));
+              const rounds = Math.floor(budget / (r.totalCost || r.cost));
+              return `
+                <li>
+                  <div>
+                    <div style="font-weight:600;color:#fff">#${i + 1} ${r.icon || '馃尡'} ${r.name} <span style="font-size:0.72rem;color:#6b7280">(${r.category})</span></div>
+                    <div style="font-size:0.75rem;color:#8b949e;margin-top:3px">
+                      鍙 ${rounds} 娆?| 馃挵${r.goldPerHour}/h | 猸?{r.expPerHour}/h | 姣忔鍑€鏀剁泭 馃獧${r.netProfit} | ROI ${r.ROI}%
+                    </div>
+                  </div>
+                  <div style="color:#07c160;font-size:0.82rem">缁煎悎 ${r.efficiencyScore}</div>
+                </li>`;
+            }).join('')}
+          </ul>
+          <div style="background:#1a2332;border:1px solid #2d3748;border-radius:8px;padding:12px;margin-top:14px;font-size:0.78rem;color:#8b949e;line-height:1.7">
+            <strong style="color:#e8eaed">馃挕 绛栫暐璇存槑锛?/strong><br>
+            路 鍐茬瓑绾э細浼樺厛閫夋嫨缁忛獙鏁堢巼鏈€楂樼殑浣滅墿锛堝浜哄弬銆佺伒鑺濓級<br>
+            路 璧氶噾甯侊細浼樺厛閫夋嫨閲戝竵鏁堢巼鏈€楂樼殑浣滅墿锛堝閲戝湡鍦颁綔鐗╋級<br>
+            路 鍧囪　锛氱患鍚堣€冭檻閲戝竵鍜岀粡楠岀殑鍔犳潈寰楀垎
+          </div>`;
+      } catch { showToast('鐢熸垚绛栫暐澶辫触', 'error'); }
+    }
+
+    // ====== WS鐘舵€?======
+    function updateWSStatus() {
+      fetch('/api/keeper/status').then(r => r.json()).then(data => {
+        const qq = data.qqKeeper || { connected: false };
+        const wx = data.wxKeeper || { connected: false };
+        document.getElementById('wsQQStatus').textContent = qq.connected ? '宸茶繛鎺?鉁? : '鏈繛鎺?;
+        document.getElementById('wsQQStatus').className = 'ws-dot ' + (qq.connected ? 'online' : 'offline');
+        document.getElementById('wsWXStatus').textContent = wx.connected ? '宸茶繛鎺?鉁? : '鏈繛鎺?;
+        document.getElementById('wsWXStatus').className = 'ws-dot ' + (wx.connected ? 'online' : 'offline');
+      }).catch(() => {});
+      setTimeout(updateWSStatus, 10000);
+    }
+
+    // ====== 浣滅墿璁℃椂鍣ㄥ疄鏃舵洿鏂?======
+    setInterval(() => {
+      const cards = document.querySelectorAll('.crop-timer-card');
+      cards.forEach(card => {
+        const countdownEl = card.querySelector('.crop-timer-countdown');
+        if (!countdownEl) return;
+        const progressFill = card.querySelector('.crop-timer-progress-fill');
+        const harvestTimeEl = card.querySelector('.crop-timer-time');
+        const statusBadge = card.querySelector('.crop-timer-status');
+
+        // 浠嶥OM涓В鏋愭垚鐔熸椂闂?        const timeText = harvestTimeEl?.textContent || '';
+        const match = timeText.match(/(\\d{1,2}):(\\d{2})/);
+        if (!match) return;
+
+        const now = new Date();
+        const [h, m] = [parseInt(match[1]), parseInt(match[2])];
+        const harvestDate = new Date(now);
+        harvestDate.setHours(h, m, 0, 0);
+        if (harvestDate < now) harvestDate.setDate(harvestDate.getDate() + 1);
+        const remaining = harvestDate - now;
+
+        const isReady = remaining <= 0;
+        countdownEl.textContent = isReady ? '鍙敹鑾凤紒' : formatCountdown(remaining);
+        countdownEl.className = 'crop-timer-countdown' + (isReady ? ' ready' : '');
+        card.className = 'crop-timer-card' + (isReady ? ' ready' : '');
+        if (statusBadge) {
+          statusBadge.textContent = isReady ? '鍙敹' : '鐢熼暱涓?;
+          statusBadge.className = 'crop-timer-status ' + (isReady ? 'ready' : 'growing');
+        }
+
+        // 鏇存柊杩涘害鏉★紙鍋囪姣?0鍒嗛挓涓€涓懆鏈燂級
+        if (progressFill && !isReady) {
+          const totalMs = 3600000; // 鍋囪1灏忔椂
+          const progress = Math.min(100, Math.max(0, Math.round((1 - remaining / totalMs) * 100)));
+          progressFill.style.width = progress + '%';
+        }
+      });
+    }, 1000);
+
+    // ====== 鍚姩 ======
+    window.onload = checkLoginStatus;
+    // ========== 真实模式 ==========
+    let currentRealMode = 'simulation';
+
+    async function updateRealModeStatus() {
+      try {
+        const r = await apiGet('/api/mode/status');
+        currentRealMode = r.mode;
+        document.getElementById('modeDisplay').textContent = r.mode === 'real' ? '真实模式' : '模拟模式';
+        document.getElementById('modeDisplay').style.color = r.mode === 'real' ? '#07c160' : '#3ddc84';
+        const connDot = document.getElementById('realConnStatus');
+        if (r.realConnected) {
+          connDot.className = 'ws-dot online';
+          connDot.textContent = '已连接';
+        } else {
+          connDot.className = 'ws-dot offline';
+          connDot.textContent = r.realLoggedIn ? '未连接' : '未登录';
+        }
+      } catch (e) { console.warn('真实模式状态获取失败', e); }
+    }
+
+    async function loginWithCookie() {
+      const cookieStr = document.getElementById('cookieInput').value.trim();
+      if (!cookieStr) return showToast('请先粘贴 Cookie', 'error');
+      showToast('正在验证 Cookie...', 'info');
+      try {
+        const r = await apiPost('/api/auth/cookie', { cookieStr, loginMethod: 'cookie' });
+        if (r.success) {
+          showToast('✅ Cookie 登录成功！' + (r.realConnected ? ' 真实服务器已连接' : ' 真实服务器连接失败'), 'success');
+          await updateRealModeStatus();
+        } else {
+          showToast('❌ 登录失败: ' + (r.error || '未知错误'), 'error');
+        }
+      } catch (e) {
+        showToast('❌ 请求失败: ' + e.message, 'error');
+      }
+    }
+
+    async function switchMode(mode) {
+      showToast('正在切换模式...', 'info');
+      try {
+        const r = await apiPost('/api/mode/switch', { mode });
+        if (r.success) {
+          currentRealMode = mode;
+          showToast('✅ 已切换到' + (mode === 'real' ? '真实模式' : '模拟模式'), 'success');
+          await updateRealModeStatus();
+          // 刷新农场数据
+          if (typeof loadFarmData === 'function') loadFarmData();
+        } else {
+          showToast('❌ 切换失败: ' + (r.error || '未知错误'), 'error');
+        }
+      } catch (e) {
+        showToast('❌ 请求失败: ' + e.message, 'error');
+      }
+    }
+
+    // 定时更新真实模式状态
+    setInterval(updateRealModeStatus, 10000);
+    setTimeout(updateRealModeStatus, 2000);
+  </script>
+</body>
+</html>

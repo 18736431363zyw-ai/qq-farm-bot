@@ -1,0 +1,3 @@
+﻿# 排除特殊文件
+ export-ignore
+install-railway.ps1 export-ignore

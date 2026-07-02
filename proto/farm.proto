@@ -1,0 +1,150 @@
+syntax = "proto3";
+
+package qqfarm;
+
+// ========== 登录 ==========
+message LoginRequest {
+  string uin = 1;
+  string sig = 2;        // QR sig
+  string cookies = 3;
+  int64 timestamp = 4;
+}
+
+message LoginResponse {
+  int32 code = 1;
+  string msg = 2;
+  string token = 3;
+  int64 uin = 4;
+  string nickName = 5;
+}
+
+// ========== 心跳 ==========
+message Heartbeat {
+  int64 timestamp = 1;
+  string token = 2;
+}
+
+// ========== 农场数据 ==========
+message FarmDataRequest {
+  string token = 1;
+  int64 uin = 2;
+  int32 landType = 3;   // 0=普通 1=红 2=黑 3=金
+}
+
+message CropData {
+  int32 slotId = 1;       // 土地编号
+  int32 cropId = 2;       // 作物ID
+  string cropName = 3;
+  int32 status = 4;       // 0=空 1=生长中 2=可收获 3=枯萎
+  int64 plantTime = 5;    // 种植时间戳(ms)
+  int64 harvestTime = 6;  // 预计成熟时间戳(ms)
+  int32 growthPercent = 7; // 生长进度 0-100
+  int32 waterLevel = 8;   // 水量 0-100
+  int32 fertilizerId = 9; // 化肥ID 0=无
+}
+
+message FarmDataResponse {
+  int32 code = 1;
+  string msg = 2;
+  UserInfo user = 3;
+  repeated CropData crops = 4;
+  int32 usedLand = 5;
+  int32 totalLand = 6;
+}
+
+message UserInfo {
+  int64 uin = 1;
+  string nickName = 2;
+  int32 level = 3;
+  int64 exp = 4;
+  int64 gold = 5;
+  int64 nextLevelExp = 6;
+  int32 voucher = 7;  // 兑换券
+}
+
+// ========== 操作指令 ==========
+message FarmActionRequest {
+  string token = 1;
+  int64 uin = 2;
+  int32 action = 3;     // 1=收获 2=浇水 3=铲除 4=种植 5=施肥 6=偷菜
+  int32 slotId = 4;     // 土地编号（种植/操作指定地块）
+  int32 cropId = 5;     // 作物ID（种植时用）
+  int64 friendUin = 6;  // 好友UIN（偷菜时用）
+}
+
+message FarmActionResponse {
+  int32 code = 1;
+  string msg = 2;
+  int32 action = 3;
+  bool success = 4;
+  string result = 5;    // 结果描述
+  int64 goldChange = 6; // 金币变化
+  int64 expChange = 7;  // 经验变化
+}
+
+// ========== 好友 ==========
+message FriendInfo {
+  int64 uin = 1;
+  string nickName = 2;
+  int32 level = 3;
+  int32 cropId = 4;
+  string cropName = 5;
+  int64 harvestTime = 6;
+  bool canSteal = 7;
+  int64 stealCooldown = 8; // 偷菜冷却到期时间
+}
+
+message FriendListRequest {
+  string token = 1;
+  int64 uin = 2;
+}
+
+message FriendListResponse {
+  int32 code = 1;
+  string msg = 2;
+  repeated FriendInfo friends = 3;
+}
+
+// ========== 排行榜 ==========
+message CropRankingRequest {
+  int32 landType = 1;     // 土地类型
+  int32 fertilizerId = 2; // 化肥类型
+  int32 sortBy = 3;       // 1=金币效率 2=经验效率
+}
+
+message CropRankingItem {
+  int32 cropId = 1;
+  string cropName = 2;
+  int32 growthMinutes = 3;
+  int64 cost = 4;
+  int64 baseGold = 5;
+  int64 baseExp = 6;
+  double goldPerHour = 7;
+  double expPerHour = 8;
+  double roi = 9;
+}
+
+message CropRankingResponse {
+  int32 code = 1;
+  string msg = 2;
+  repeated CropRankingItem items = 3;
+}
+
+// ========== WebSocket 消息包装 ==========
+message WSMessage {
+  int32 msgType = 1;     // 消息类型 1=请求 2=响应 3=推送
+  int32 cmdId = 2;       // 命令ID (见 CMD 定义)
+  int64 seqId = 3;       // 序列号
+  int64 timestamp = 4;
+  bytes payload = 5;      // protobuf 序列化后的载荷
+  string sign = 6;       // 签名（可选）
+}
+
+// CMD ID 定义
+// 1001: 登录
+// 1002: 心跳
+// 2001: 获取农场数据
+// 2002: 农场操作（收获/浇水/种植/偷菜）
+// 2003: 获取好友列表
+// 2004: 获取作物排行
+// 3001: 服务器推送（作物成熟通知等）

@@ -1,0 +1,23 @@
+﻿{
+  "name": "qq-farm-bot",
+  "version": "1.0.0",
+  "description": "QQ Farm Assistant",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["qq-farm", "automation", "nodejs"],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.18.1",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "long": "^5.3.2",
+    "protobufjs": "^8.6.5",
+    "qrcode": "^1.5.4",
+    "ws": "^8.21.0"
+  }
+}
