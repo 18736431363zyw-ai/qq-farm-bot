@@ -127,20 +127,13 @@ async function switchToRealMode(code) {
         startFarmCheckLoop(5000);
     });
 
-    // 等待连接建立（最多 10 秒）
+    // 等待连接建立（最多 15 秒）
     return new Promise((resolve, reject) => {
         const timeout = setTimeout(() => {
             loginStatus = 'error';
-            loginError = '连接超时';
-            reject(new Error('连接超时'));
-        }, 10000);
-
-        const checkConnected = () => {
-            if (isConnected() && loginStatus === 'connected') {
-                clearTimeout(timeout);
-                resolve(true);
-            }
-        };
+            loginError = '连接超时（服务器未响应）';
+            reject(new Error('连接超时（服务器未响应）'));
+        }, 15000);
 
         // 监听事件
         onFarmEvent('login', () => {
@@ -150,7 +143,24 @@ async function switchToRealMode(code) {
         });
         onFarmEvent('loginError', ({ error }) => {
             clearTimeout(timeout);
+            loginStatus = 'error';
+            loginError = error;
             reject(new Error(error));
+        });
+        onFarmEvent('disconnected', ({ code, reason }) => {
+            clearTimeout(timeout);
+            loginStatus = 'error';
+            const msg = reason && reason !== 'none'
+                ? `连接被关闭: ${reason} (code=${code})`
+                : `连接被关闭 (code=${code})`;
+            loginError = msg;
+            reject(new Error(msg));
+        });
+        onFarmEvent('wsError', ({ error }) => {
+            clearTimeout(timeout);
+            loginStatus = 'error';
+            loginError = `网络错误: ${error}`;
+            reject(new Error(`网络错误: ${error}`));
         });
     });
 }

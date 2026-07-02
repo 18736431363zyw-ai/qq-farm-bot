@@ -423,10 +423,11 @@ function connect(code, onLoginSuccess) {
     });
 
     ws.on('close', (code, reason) => {
-        logWarn('WS', `连接关闭 (code=${code}, reason=${reason ? reason.toString() : 'none'})`);
+        const reasonStr = reason ? reason.toString() : 'none';
+        logWarn('WS', `连接关闭 (code=${code}, reason=${reasonStr})`);
         userState.connected = false;
-        cleanup();
-        emitFarmEvent('disconnected', { code });
+        cleanup(code, reasonStr);
+        emitFarmEvent('disconnected', { code, reason: reasonStr });
     });
 
     ws.on('error', (err) => {
@@ -435,10 +436,13 @@ function connect(code, onLoginSuccess) {
     });
 }
 
-function cleanup() {
+function cleanup(closeCode = null, closeReason = null) {
     if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+    const errMsg = closeCode !== null
+        ? `连接被服务器关闭 (code=${closeCode}, reason=${closeReason})`
+        : '连接已关闭';
     pendingCallbacks.forEach((cb) => {
-        try { cb(new Error('连接已关闭')); } catch (e) { }
+        try { cb(new Error(errMsg)); } catch (e) { }
     });
     pendingCallbacks.clear();
 }

@@ -7,8 +7,8 @@ const CONFIG = {
     // 真实 WebSocket 服务器
     serverUrl: 'wss://gate-obt.nqf.qq.com/prod/ws',
 
-    // 客户端版本（需与小程序版本匹配）
-    clientVersion: '1.6.0.14_20251224',
+    // 客户端版本（需与小程序版本匹配 - 2026-07 最新版）
+    clientVersion: '1.6.2.18_20260227',
 
     // 平台: 'qq' 或 'wx'
     platform: 'qq',
@@ -20,11 +20,11 @@ const CONFIG = {
 
     // 设备信息
     device_info: {
-        client_version: '1.6.0.14_20251224',
+        client_version: '1.6.2.18_20260227',
         sys_software: 'iOS 26.2.1',
         network: 'wifi',
         memory: '7672',
-        device_id: 'QClawFarm/1.0',
+        device_id: 'iPhone X<iPhone18,3>',
     },
 
     // 巡田间隔（毫秒）
