@@ -5,6 +5,7 @@ const path = require('path');
 let config;
 try { config = require('./config'); } catch(e) { config = {}; }
 const { generateQQQRCode, checkQQQRStatus } = require('./src/auth');
+const { getQQFarmCodeByScan } = require('./src/qqQrLogin');
 
 // ==================== Express 初始化 ====================
 const app = express();
@@ -38,24 +39,7 @@ app.get('/api/auth/status', (req, res) => {
   });
 });
 
-// 获取 Cookie 注入说明
-app.get('/api/auth/qq-qr', (req, res) => {
-  res.json({
-    success: false,
-    error: 'QQ扫码登录已切换为 Cookie 注入方式',
-    instruction: true,
-    steps: [
-      '1. 在浏览器打开 https://q.qq.com 或 https://nc.qq.com',
-      '2. 使用 QQ 账号登录',
-      '3. 按 F12 打开开发者工具 → Network（网络）',
-      '4. 刷新页面，找到任意请求，查看 Request Headers 中的 Cookie',
-      '5. 复制完整的 Cookie 值，粘贴到下方输入框',
-      '6. 点击"注入登录"按钮',
-    ],
-    alternative: '如果配置了 QQ OAuth（需在 config.js 设置），可使用 OAuth 方式',
-    oauthUrl: getQQOAuthUrl(),
-  });
-});
+
 
 // Cookie 注入登录
 app.post('/api/auth/cookie', async (req, res) => {
@@ -98,11 +82,11 @@ app.post('/api/auth/cookie', async (req, res) => {
   }
 });
 
-// 检查扫码状态（兼容旧版前端，但返回说明）
+// 检查扫码状态（旧版兼容，无 sessionId）
 app.get('/api/auth/qq-qr/check', (req, res) => {
   res.json({
     status: 'cookie_required',
-    message: '请使用 Cookie 注入方式登录，访问 /api/auth/qq-qr 查看说明',
+    message: '请使用 QQ 开发者工具扫码登录（自动调用 /api/auth/qq-qr 生成带 sessionId 的二维码）',
   });
 });
 
@@ -456,23 +440,121 @@ app.post('/api/qq/qr/generate', async (req, res) => {
   }
 });
 
-// 兼容前端 - GET 方法
-app.get('/api/auth/qq-qr', async (req, res) => {
-  try {
-    const sig = 'mock_sig_' + Date.now();
-    const qrUrl = `https://xui.ptlogin2.qq.com/ptqrshow?appid=715030901`;
-    const qrDataUri = await QRCode.toDataURL(qrUrl, { width: 200, margin: 1 });
+// ==================== QQ 开发者工具扫码登录 ====================
+// QQ 开发者工具扫码登录会话存储
+// sessionId → { loginCode, status: 'waiting'|'scanned'|'confirmed'|'error'|'timeout', authCode, qrDataUri, error }
+const qqLoginSessions = new Map();
+const QQ_SESSION_TTL = 10 * 60 * 1000; // 10分钟过期
 
-    res.json({
-      success: true,
-      qrUrl,
-      sig,
-      cookies: 'mock_cookies',
-      dataUri: qrDataUri
-    });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+// 清理过期会话
+setInterval(() => {
+  const now = Date.now();
+  for (const [sid, sess] of qqLoginSessions) {
+    if (now - sess.createdAt > QQ_SESSION_TTL) qqLoginSessions.delete(sid);
   }
+}, 60000);
+
+// GET /api/auth/qq-qr - 启动 QQ 开发者工具扫码登录
+app.get('/api/auth/qq-qr', async (req, res) => {
+  const sessionId = 'qq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  let sess = {
+    sessionId,
+    loginCode: null,
+    status: 'init',
+    authCode: null,
+    qrDataUri: null,
+    error: null,
+    createdAt: Date.now(),
+  };
+  qqLoginSessions.set(sessionId, sess);
+
+  // 异步启动扫码流程，不阻塞 HTTP 响应
+  getQQFarmCodeByScan(
+    // onQRReady: 二维码就绪
+    (dataUri) => {
+      sess.qrDataUri = dataUri;
+      console.log(`[QQ Dev] 二维码已生成，sessionId=${sessionId}`);
+    },
+    // onStatus: 扫码状态变化
+    (status) => {
+      const statusMap = { waiting: 'waiting', scanned: 'scanned', confirmed: 'confirmed' };
+      sess.status = statusMap[status] || status;
+      console.log(`[QQ Dev] 状态变化=${sess.status}, sessionId=${sessionId}`);
+    },
+    // options: 轮询参数
+    { pollIntervalMs: 2000, timeoutMs: 600000 }
+  )
+  .then((authCode) => {
+    sess.authCode = authCode;
+    sess.status = 'confirmed';
+    console.log(`[QQ Dev] 扫码成功！authCode=${authCode ? authCode.substring(0, 20) + '...' : 'null'}, sessionId=${sessionId}`);
+  })
+  .catch((err) => {
+    sess.error = err.message;
+    sess.status = err.message.includes('超时') ? 'timeout' : 'error';
+    console.log(`[QQ Dev] 扫码失败=${err.message}, sessionId=${sessionId}`);
+  });
+
+  // 立即返回 sessionId 和占位图，前端用这个 ID 轮询
+  res.json({
+    success: true,
+    sessionId,
+    message: '二维码生成中，请稍候...',
+    // 前端先显示一个"加载中"占位图，轮询时替换
+    qrDataUri: null,
+    status: 'init',
+    steps: [
+      '1. 用 QQ 扫描二维码',
+      '2. 在 QQ 开发者工具中确认登录',
+      '3. 等待自动连接...',
+    ],
+    docUrl: 'https://q.qq.com',
+  });
+});
+
+// GET /api/auth/qq-qr/check/:sessionId - 轮询扫码状态
+app.get('/api/auth/qq-qr/check/:sessionId', async (req, res) => {
+  const { sessionId } = req.params;
+  const sess = qqLoginSessions.get(sessionId);
+
+  if (!sess) {
+    return res.json({ success: false, status: 'not_found', error: '会话不存在或已过期，请重新生成二维码' });
+  }
+
+  // 如果 authCode 已就绪，立即返回（扫码已完成）
+  if (sess.authCode) {
+    qqLoginSessions.delete(sessionId); // 用完即删
+    return res.json({
+      success: true,
+      status: 'confirmed',
+      authCode: sess.authCode,
+      message: '扫码成功！正在连接真实服务器...',
+    });
+  }
+
+  // 处理错误状态
+  if (sess.status === 'error') {
+    const errMsg = sess.error;
+    qqLoginSessions.delete(sessionId);
+    return res.json({ success: false, status: 'error', error: errMsg });
+  }
+
+  if (sess.status === 'timeout') {
+    qqLoginSessions.delete(sessionId);
+    return res.json({ success: false, status: 'timeout', error: '二维码已过期，请重新生成' });
+  }
+
+  // 返回当前状态
+  res.json({
+    success: true,
+    status: sess.status, // init | waiting | scanned
+    qrDataUri: sess.qrDataUri, // 一旦就绪就持续返回
+    message:
+      sess.status === 'init' ? '二维码生成中，请稍候...' :
+      sess.status === 'waiting' ? '请用 QQ 扫码...' :
+      sess.status === 'scanned' ? '已扫码，请在手机确认登录' :
+      sess.status,
+  });
 });
 
 // ==================== 农场数据 API ====================
