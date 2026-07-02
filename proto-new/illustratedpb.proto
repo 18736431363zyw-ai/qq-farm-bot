@@ -1,4 +1,4 @@
-﻿syntax = "proto3";
+syntax = "proto3";
 
 package gamepb.illustratedpb;
 
@@ -34,4 +34,3 @@ message ClaimAllRewardsV2Reply {
 }
 
 message IllustratedRewardRedDotNotifyV2 {}
-

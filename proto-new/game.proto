@@ -1,4 +1,4 @@
-﻿syntax = "proto3";
+syntax = "proto3";
 
 // ============ gatepb ============
 // 网关层协议 - 所有WS消息的外壳
@@ -42,4 +42,3 @@ message KickoutNotify {
     int64 reason = 1;
     string reason_message = 2;
 }
-

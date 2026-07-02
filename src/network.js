@@ -183,7 +183,9 @@ async function handleMessage(data) {
             return;
         }
     } catch (err) {
-        logWarn('解码', err.message);
+        // 解码失败时打印原始 hex，便于诊断
+        const hex = (Buffer.isBuffer(data) ? data : Buffer.from(data)).toString('hex').substring(0, 200);
+        logWarn('解码', `失败: ${err.message} | HEX: ${hex}`);
     }
 }
 
@@ -444,6 +446,10 @@ function connect(code, onLoginSuccess) {
 
     log('WS', `连接: ${CONFIG.serverUrl}`);
 
+    // 详细诊断日志
+    log('WS', `URL: ${url}`);
+    log('WS', `Platform: ${CONFIG.platform}, OS: ${CONFIG.os}, Ver: ${CONFIG.clientVersion}`);
+
     ws = new WebSocket(url, {
         headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36 MicroMessenger/7.0.20.1781(0x6700143B) NetType/WIFI MiniProgramEnv/Windows WindowsWechat/WMPF WindowsWechat(0x63090a13)',
@@ -455,11 +461,25 @@ function connect(code, onLoginSuccess) {
 
     ws.on('open', () => {
         log('WS', '连接已打开，发送登录请求...');
+        // 立即发送登录（服务器可能很快关闭连接）
         sendLogin(onLoginSuccess);
+        // 同时设置一个"服务器响应"超时，5秒内没收到任何消息说明服务器立即关闭
+        setTimeout(() => {
+            if (userState && !userState.connected && !userState.gid) {
+                logWarn('WS', '5秒内未收到任何服务器消息，怀疑连接被 WAF/IP 封锁');
+            }
+        }, 5000);
     });
 
     ws.on('message', (data) => {
-        handleMessage(Buffer.isBuffer(data) ? data : Buffer.from(data));
+        const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
+        // 记录原始字节，便于诊断
+        if (buf.length < 200) {
+            log('WS', `收到消息 ${buf.length}B: ${buf.toString('hex')}`);
+        } else {
+            log('WS', `收到消息 ${buf.length}B (前200hex): ${buf.toString('hex').substring(0, 200)}`);
+        }
+        handleMessage(buf);
     });
 
     ws.on('close', (code, reason) => {
@@ -473,6 +493,15 @@ function connect(code, onLoginSuccess) {
     ws.on('error', (err) => {
         logError('WS', `错误: ${err.message}`);
         emitFarmEvent('wsError', { error: err.message });
+    });
+
+    ws.on('unexpected-response', (req, res) => {
+        const status = res.statusCode;
+        let body = '';
+        res.on('data', (chunk) => { body += chunk.toString(); });
+        res.on('end', () => {
+            logWarn('WS', `unexpected-response: HTTP ${status} ${res.statusMessage} | body: ${body.substring(0, 200)}`);
+        });
     });
 }
 

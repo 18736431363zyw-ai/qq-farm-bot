@@ -1,4 +1,4 @@
-﻿syntax = "proto3";
+syntax = "proto3";
 
 package gamepb.qqvippb;
 
@@ -20,4 +20,3 @@ message ClaimDailyGiftRequest {}
 message ClaimDailyGiftReply {
     repeated corepb.Item items = 1;  // 奖励物品列表
 }
-

@@ -28,7 +28,10 @@ async function loadProto() {
         logWarn('WASM', `初始化失败: ${e.message}`);
     }
 
-    const protoDir = path.join(__dirname, '..', 'ref', 'mdai52');
+    // 优先从 proto/ (最新 HQEasy) 加载，否则降级到 ref/mdai52-old
+    const protoDirNew = path.join(__dirname, '..', 'proto-new');
+    const protoDirOld = path.join(__dirname, '..', 'ref', 'mdai52-old');
+    const protoDir = fs.existsSync(protoDirNew) ? protoDirNew : protoDirOld;
 
     // 查找可用的 proto 文件
     const candidateFiles = [
@@ -42,6 +45,12 @@ async function loadProto() {
         'taskpb.proto',
         'visitpb.proto',
         'notifypb.proto',
+        'emailpb.proto',
+        'illustratedpb.proto',
+        'mallpb.proto',
+        'qqvippb.proto',
+        'redpacketpb.proto',
+        'sharepb.proto',
     ];
 
     const availableFiles = candidateFiles.filter(f =>

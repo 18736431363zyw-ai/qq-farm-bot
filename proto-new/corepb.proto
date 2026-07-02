@@ -1,4 +1,4 @@
-﻿syntax = "proto3";
+syntax = "proto3";
 
 package corepb;
 
@@ -25,4 +25,3 @@ message ItemChg {
     Item item = 1;          // 物品信息
     int64 delta = 2;        // 变化量 (正数增加, 负数减少)
 }
-

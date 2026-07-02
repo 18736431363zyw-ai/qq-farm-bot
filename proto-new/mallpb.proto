@@ -1,4 +1,4 @@
-﻿syntax = "proto3";
+syntax = "proto3";
 
 package gamepb.mallpb;
 
@@ -71,4 +71,3 @@ message ClaimMonthCardRewardRequest {
 message ClaimMonthCardRewardReply {
   repeated corepb.Item items = 1;
 }
-

@@ -1,4 +1,4 @@
-﻿syntax = "proto3";
+syntax = "proto3";
 
 package gamepb.friendpb;
 
@@ -118,4 +118,3 @@ message FriendApplicationReceivedNotify {
 message FriendAddedNotify {
     repeated GameFriend friends = 1;
 }
-

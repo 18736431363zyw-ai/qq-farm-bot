@@ -1,4 +1,4 @@
-﻿syntax = "proto3";
+syntax = "proto3";
 
 package gamepb.itempb;
 
@@ -8,4 +8,3 @@ import "corepb.proto";
 message ItemNotify {
     repeated corepb.ItemChg items = 1;
 }
-

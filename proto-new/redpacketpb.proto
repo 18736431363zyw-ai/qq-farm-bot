@@ -1,4 +1,4 @@
-﻿syntax = "proto3";
+syntax = "proto3";
 
 package gamepb.redpacketpb;
 
@@ -28,4 +28,3 @@ message ClaimRedPacketReply {
   int32 status = 1;
   corepb.Item item = 2;
 }
-

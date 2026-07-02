@@ -1,4 +1,4 @@
-﻿syntax = "proto3";
+syntax = "proto3";
 
 package gamepb.emailpb;
 
@@ -45,4 +45,3 @@ message BatchClaimEmailRequest {
 message BatchClaimEmailReply {
     repeated corepb.Item items = 1;
 }
-
