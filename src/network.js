@@ -191,14 +191,9 @@ async function handleMessage(data) {
 async function handleNotify(msg) {
     if (!msg.body || msg.body.length === 0) return;
     try {
-        // 新版协议：WASM解密 body
-        let decryptedBody = msg.body;
-        try {
-            decryptedBody = await cryptoWasm.decryptBuffer(msg.body);
-        } catch (e) {
-            logWarn('推送', `WASM解密失败: ${e.message}，尝试使用原body`);
-        }
-        const event = types.EventMessage.decode(decryptedBody);
+        // 注意：推送消息（msgType=3）的body是明文protobuf，**不要**调用decryptBuffer！
+        // 只有响应消息（msgType=2）才需要解密。
+        const event = types.EventMessage.decode(msg.body);
         const type = event.message_type || '';
         const eventBody = event.body;
 
