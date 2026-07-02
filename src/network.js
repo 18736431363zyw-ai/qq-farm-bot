@@ -15,6 +15,7 @@ const { CONFIG } = require('./config');
 const { types } = require('./proto');
 const { toLong, toNum, syncServerTime, log, logWarn, logError, emitFarmEvent } = require('./utils');
 const { updateStatusFromLogin, updateStatusGold, updateStatusLevel } = require('./status');
+const cryptoWasm = require('./crypto-wasm');  // 新版协议：WASM加密
 
 // ============ 事件发射器（推送通知 → API 层） ============
 const networkEvents = new EventEmitter();
@@ -45,9 +46,17 @@ function setUserState(patch) {
 }
 
 // ============ 消息编解码 ============
-function encodeMsg(serviceName, methodName, bodyBytes) {
+async function encodeMsg(serviceName, methodName, bodyBytes) {
     if (!types.GateMessage) {
         throw new Error('Proto 未加载，请先调用 loadProto()');
+    }
+
+    // 新版协议：WASM加密 body
+    let finalBody = bodyBytes || Buffer.alloc(0);
+    try {
+        finalBody = await cryptoWasm.encryptBuffer(finalBody);
+    } catch (e) {
+        logWarn('编码', `WASM加密失败: ${e.message}，降级为明文`);
     }
 
     const msg = types.GateMessage.create({
@@ -58,7 +67,7 @@ function encodeMsg(serviceName, methodName, bodyBytes) {
             client_seq: toLong(clientSeq),
             server_seq: toLong(serverSeq),
         },
-        body: bodyBytes || Buffer.alloc(0),
+        body: finalBody,
     });
 
     const encoded = types.GateMessage.encode(msg).finish();
@@ -66,7 +75,7 @@ function encodeMsg(serviceName, methodName, bodyBytes) {
     return encoded;
 }
 
-function sendMsg(serviceName, methodName, bodyBytes, callback) {
+async function sendMsg(serviceName, methodName, bodyBytes, callback) {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
         logWarn('WS', `连接未打开，无法发送: ${serviceName}.${methodName}`);
         if (callback) callback(new Error('连接未打开'));
@@ -74,9 +83,34 @@ function sendMsg(serviceName, methodName, bodyBytes, callback) {
     }
 
     const seq = clientSeq;
-    const encoded = encodeMsg(serviceName, methodName, bodyBytes);
+    let encoded;
+    try {
+        encoded = await encodeMsg(serviceName, methodName, bodyBytes);
+    } catch (err) {
+        if (callback) callback(err);
+        return false;
+    }
+
     if (callback) pendingCallbacks.set(seq, callback);
-    ws.send(encoded);
+
+    // 再次检查连接状态（因为 await 期间可能断开）
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+        if (callback) {
+            pendingCallbacks.delete(seq);
+            callback(new Error('连接已在加密途中关闭'));
+        }
+        return false;
+    }
+
+    try {
+        ws.send(encoded);
+    } catch (err) {
+        if (callback) {
+            pendingCallbacks.delete(seq);
+            callback(err);
+        }
+        return false;
+    }
     return true;
 }
 
@@ -94,21 +128,16 @@ function sendMsgAsync(serviceName, methodName, bodyBytes, timeout = 10000) {
             reject(new Error(`请求超时: ${serviceName}.${methodName} (seq=${seq}, pending=${pendingCallbacks.size})`));
         }, timeout);
 
-        const sent = sendMsg(serviceName, methodName, bodyBytes, (err, body, meta) => {
+        sendMsg(serviceName, methodName, bodyBytes, (err, body, meta) => {
             clearTimeout(timer);
             if (err) reject(err);
             else resolve({ body, meta });
         });
-
-        if (!sent) {
-            clearTimeout(timer);
-            reject(new Error(`发送失败: ${serviceName}.${methodName}`));
-        }
     });
 }
 
 // ============ 消息处理 ============
-function handleMessage(data) {
+async function handleMessage(data) {
     try {
         const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
         const msg = types.GateMessage.decode(buf);
@@ -124,7 +153,7 @@ function handleMessage(data) {
 
         // 推送通知
         if (msgType === 3) {
-            handleNotify(msg);
+            await handleNotify(msg);
             return;
         }
 
@@ -139,7 +168,16 @@ function handleMessage(data) {
                 if (errorCode !== 0) {
                     cb(new Error(`${meta.service_name}.${meta.method_name} 错误: code=${errorCode} ${meta.error_message || ''}`));
                 } else {
-                    cb(null, msg.body, meta);
+                    // 新版协议：WASM解密响应body
+                    let responseBody = msg.body;
+                    if (msg.body && msg.body.length > 0) {
+                        try {
+                            responseBody = await cryptoWasm.decryptBuffer(msg.body);
+                        } catch (e) {
+                            logWarn('响应', `WASM解密失败: ${e.message}`);
+                        }
+                    }
+                    cb(null, responseBody, meta);
                 }
             }
             return;
@@ -150,10 +188,17 @@ function handleMessage(data) {
 }
 
 // ============ 推送处理 ============
-function handleNotify(msg) {
+async function handleNotify(msg) {
     if (!msg.body || msg.body.length === 0) return;
     try {
-        const event = types.EventMessage.decode(msg.body);
+        // 新版协议：WASM解密 body
+        let decryptedBody = msg.body;
+        try {
+            decryptedBody = await cryptoWasm.decryptBuffer(msg.body);
+        } catch (e) {
+            logWarn('推送', `WASM解密失败: ${e.message}，尝试使用原body`);
+        }
+        const event = types.EventMessage.decode(decryptedBody);
         const type = event.message_type || '';
         const eventBody = event.body;
 

@@ -9,6 +9,7 @@ const protobuf = require('protobufjs');
 const path = require('path');
 const fs = require('fs');
 const { log, logWarn } = require('./utils');
+const cryptoWasm = require('./crypto-wasm');  // 新版协议：WASM加密
 
 // Proto 根对象与所有消息类型
 let root = null;
@@ -19,6 +20,14 @@ const types = {};
  * proto 文件在 ref/mdai52/ 目录
  */
 async function loadProto() {
+    // 初始化WASM加密模块
+    try {
+        await cryptoWasm.initWasm();
+        log('WASM', '加密模块初始化成功');
+    } catch (e) {
+        logWarn('WASM', `初始化失败: ${e.message}`);
+    }
+
     const protoDir = path.join(__dirname, '..', 'ref', 'mdai52');
 
     // 查找可用的 proto 文件
