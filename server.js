@@ -116,13 +116,13 @@ app.post('/api/auth/logout', (req, res) => {
 // ==================== 挂载真实协议模式 ====================
 let realModeMounted = false;
 try { 
-  const realModeFn = require('./real-mode');
-  if (typeof realModeFn === 'function') {
-    realModeFn(app, config);
+  const { registerRoutes } = require('./real-mode');
+  if (typeof registerRoutes === 'function') {
+    registerRoutes(app);
     realModeMounted = true;
-    console.log('✅ 真实协议模式已挂载（/api/mode/* 等路由已注册）');
+    console.log('✅ 真实协议模式已挂载（/real/* 路由已注册）');
   } else {
-    console.log('⚠️ real-mode.js 导出类型不正确:', typeof realModeFn);
+    console.log('⚠️ real-mode.js 导出格式不正确');
   }
 } catch (e) { 
   console.log('⚠️ 真实协议模式加载失败:', e.message);
