@@ -1055,7 +1055,34 @@
             <button class="btn btn-secondary" id="submit-cookie" style="margin-top: 8px;">提交 Cookie</button>
           </div>
         </div>
-        
+
+        <div class="card" style="margin-top: 20px; background: linear-gradient(135deg, rgba(76, 175, 80, 0.05), rgba(33, 150, 243, 0.05));">
+          <div class="card-title">🎮 体验真实模式</div>
+          <div class="divider"></div>
+          <div id="auth-demo-area">
+            <p style="color: var(--text-secondary); line-height: 1.7; margin-bottom: 16px;">
+              <strong>三种模式说明：</strong><br>
+              • <span style="color: #ff9800;">模拟模式</span>：使用预设数据，适合看 UI 和测试功能<br>
+              • <span style="color: #4caf50;">体验模式</span>：使用你 Cookie 登录的真实身份，农场数据为演示<br>
+              • <span style="color: #2196f3;">真实模式</span>：需 QQ 开发者 code（注册 <a href="https://q.qq.com" target="_blank" style="color: #4caf50;">q.qq.com</a>）才能连接腾讯服务器
+            </p>
+            <div id="auth-demo-status" style="padding: 12px; background: var(--bg-tertiary); border-radius: 8px; margin-bottom: 12px;">
+              <span style="color: var(--text-secondary);">⚪ 未启用体验模式</span>
+            </div>
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+              <button class="btn btn-success" id="enter-auth-demo-btn" style="flex: 1; min-width: 200px;">
+                🎮 启用体验模式
+              </button>
+              <button class="btn btn-secondary" id="enter-simulation-btn" style="flex: 1; min-width: 200px;">
+                ↩️ 返回模拟模式
+              </button>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 13px; margin-top: 12px; line-height: 1.6;">
+              💡 <strong>提示</strong>：体验模式使用你已登录的 Cookie 身份，可以查看到真实接口的完整 UI，但农场数据是预设的演示数据。要使用真实农场数据，需要在 <a href="https://q.qq.com" target="_blank" style="color: #4caf50;">QQ 开发者平台</a> 注册开发者账号获取 <code>code</code>。
+            </p>
+          </div>
+        </div>
+
         <div class="card" style="margin-top: 20px;">
           <div class="card-title">⚙️ 自动化设置</div>
           <div class="divider"></div>
@@ -1191,6 +1218,10 @@
         document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
         btn.classList.add('active');
         document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        // 切换到真实模式时刷新状态
+        if (btn.dataset.tab === 'real' && typeof updateAuthDemoStatus === 'function') {
+          updateAuthDemoStatus();
+        }
       });
     });
     
@@ -1288,22 +1319,28 @@
     // ==================== 登录状态 ====================
     async function checkLoginStatus() {
       try {
-        const data = await api.get('/api/login/status');
-        state.isLoggedIn = data.isLoggedIn;
+        const data = await api.get('/api/auth/status');
+        state.isLoggedIn = data.loggedIn;
         
-        if (data.isLoggedIn) {
+        if (data.loggedIn) {
           state.user = {
             uin: data.uin,
             nickName: data.nickName,
             loginMethod: data.loginMethod
           };
           
-          document.getElementById('user-display').textContent = data.nickName;
+          document.getElementById('user-display').textContent = data.nickName || 'QQ用户';
           document.getElementById('login-badge').textContent = '在线';
           document.getElementById('login-badge').className = 'badge online';
           document.getElementById('logout-btn').style.display = 'inline-flex';
           
+          // 同步顶栏昵称
+          state.user.uin = data.uin;
+          state.user.nickName = data.nickName;
+          
           await loadFarmData();
+          // 刷新体验模式状态
+          await updateAuthDemoStatus();
         }
       } catch (err) {
         console.error('检查登录状态失败:', err);
@@ -1312,9 +1349,91 @@
     
     // 登出
     document.getElementById('logout-btn').addEventListener('click', async () => {
-      await api.post('/api/logout');
+      await api.post('/api/auth/logout');
       location.reload();
     });
+
+    // ==================== 体验真实模式 ====================
+    async function updateAuthDemoStatus() {
+      try {
+        const data = await api.get('/real/mode/status');
+        const el = document.getElementById('auth-demo-status');
+        const indicator = document.getElementById('mode-indicator');
+        if (!el) return;
+        
+        // 更新顶部模式指示器
+        if (indicator) {
+          if (data.mode === 'real') {
+            indicator.innerHTML = '<span class="status-dot connected"></span><span style="color: #4caf50;">真实模式</span>';
+          } else if (data.mode === 'authDemo') {
+            indicator.innerHTML = '<span class="status-dot connected"></span><span style="color: #ff9800;">体验模式</span>';
+          } else {
+            indicator.innerHTML = '<span class="status-dot disconnected"></span><span>模拟模式</span>';
+          }
+        }
+        
+        if (data.mode === 'authDemo' && data.user) {
+          el.innerHTML = '<span style="color: #4caf50;">✅ 已启用体验模式</span><br><span style="color: var(--text-secondary); font-size: 13px;">身份：QQ ' + data.user.gid + ' · ' + data.user.name + '<br>农场数据为演示，真实模式需 QQ 开发者 code</span>';
+        } else if (data.mode === 'real' && data.user) {
+          el.innerHTML = '<span style="color: #2196f3;">✅ 已连接真实服务器</span><br><span style="color: var(--text-secondary); font-size: 13px;">身份：QQ ' + data.user.gid + ' · ' + data.user.name + '</span>';
+        } else {
+          el.innerHTML = '<span style="color: var(--text-secondary);">⚪ 未启用体验模式</span>';
+        }
+      } catch (err) {
+        console.error('刷新模式状态失败:', err);
+      }
+    }
+
+    document.getElementById('enter-auth-demo-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('enter-auth-demo-btn');
+      btn.disabled = true;
+      btn.textContent = '启用中...';
+      try {
+        const data = await api.post('/real/connect/from-auth');
+        if (data.success) {
+          showToast(data.message || '体验模式已启用', 'success');
+          await updateAuthDemoStatus();
+          await refreshRealModeLands();
+        } else {
+          showToast('启用失败: ' + (data.error || '未知错误'), 'error');
+        }
+      } catch (err) {
+        showToast('请求失败: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🎮 启用体验模式';
+      }
+    });
+
+    document.getElementById('enter-simulation-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('enter-simulation-btn');
+      btn.disabled = true;
+      btn.textContent = '切换中...';
+      try {
+        await api.post('/real/mode/simulation');
+        showToast('已返回模拟模式', 'success');
+        await updateAuthDemoStatus();
+      } catch (err) {
+        showToast('切换失败: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '↩️ 返回模拟模式';
+      }
+    });
+
+    // 体验模式下加载演示农场
+    async function refreshRealModeLands() {
+      try {
+        const data = await api.get('/real/farm/lands');
+        if (data && data.lands) {
+          state.farmData = state.farmData || {};
+          state.farmData.realModeLands = data.lands;
+          console.log('[真实模式] 加载农场土地', data.lands.length, '块, source=', data.source);
+        }
+      } catch (err) {
+        console.error('加载真实模式农场失败:', err);
+      }
+    }
     
     // ==================== 农场数据 ====================
     async function loadFarmData() {

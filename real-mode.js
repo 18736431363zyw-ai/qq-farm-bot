@@ -12,8 +12,9 @@ const { CONFIG } = require('./src/config');
 const { loadProto } = require('./src/proto');
 const {
     connect, disconnect, isConnected,
-    getUserState, networkEvents,
+    getUserState, setUserState, networkEvents,
 } = require('./src/network');
+const { getLogin, isLoggedIn } = require('./auth-state');
 const {
     getAllLands, harvest, waterLand, weedOut, insecticide,
     removePlant, plant, getBag, getShopProfiles, buyGoods,
@@ -32,6 +33,7 @@ let isProtoLoaded = false;
 let loginCode = null;
 let loginStatus = 'idle'; // idle | connecting | connected | error
 let loginError = null;
+let mode = 'simulation'; // simulation | authDemo | real
 
 // 当前农场数据（缓存）
 let cachedFarmData = null;
@@ -143,6 +145,7 @@ async function switchToRealMode(code) {
         // 监听事件
         onFarmEvent('login', () => {
             clearTimeout(timeout);
+            mode = 'real';
             resolve(true);
         });
         onFarmEvent('loginError', ({ error }) => {
@@ -155,12 +158,78 @@ async function switchToRealMode(code) {
 function switchToSimulation() {
     if (isConnected()) disconnect();
     stopFarmCheckLoop();
+    mode = 'simulation';
     loginStatus = 'idle';
     loginCode = null;
     loginError = null;
     cachedFarmData = null;
     cachedLands = [];
     console.log('[RealMode] 已切换到模拟模式');
+}
+
+// ============ 演示数据生成（体验模式） ============
+function generateDemoLands() {
+    const now = Math.floor(Date.now() / 1000);
+    const lands = [];
+    // 12块地，根据 crop_grow_time 计算成熟时间
+    const stages = [
+        { seed: 1011, name: '白萝卜', plantedAt: now - 3000 },  // 1小时
+        { seed: 1011, name: '白萝卜', plantedAt: now - 3500 },
+        { seed: 1012, name: '草莓', plantedAt: now - 6000 },     // 2小时
+        { seed: 1012, name: '草莓', plantedAt: now - 7000 },
+        { seed: 1013, name: '西瓜', plantedAt: now - 10000 },    // 3小时
+        { seed: 1013, name: '西瓜', plantedAt: now - 11000 },
+        { seed: 1014, name: '玉米', plantedAt: now - 14000 },    // 4小时
+        { seed: 1014, name: '玉米', plantedAt: now - 15000 },
+        { seed: 1015, name: '南瓜', plantedAt: now - 17000 },    // 5小时
+        { seed: 1015, name: '南瓜', plantedAt: now - 18000 },
+        { seed: 0, name: '空地', plantedAt: 0 },                  // 空地
+        { seed: 0, name: '空地', plantedAt: 0 },
+    ];
+
+    for (let i = 0; i < stages.length; i++) {
+        const s = stages[i];
+        if (s.seed === 0) {
+            lands.push({
+                land_id: i + 1,
+                seed_id: 0,
+                crop_name: '空地',
+                planted_at: 0,
+                mature_at: 0,
+                mature_time_left: 0,
+                is_empty: true,
+                is_mature: false,
+                is_dead: false,
+                weed_num: 0,
+                insect_num: 0,
+                water_times: 0,
+                fertilizer_times: 0,
+            });
+            continue;
+        }
+        const growTime = 3600; // 简化为1小时
+        const matureAt = s.plantedAt + growTime;
+        const timeLeft = Math.max(0, matureAt - now);
+        const isMature = timeLeft === 0;
+        const hasWeed = i === 9;  // 演示一块地有草
+        const hasInsect = i === 7; // 演示一块地有虫
+        lands.push({
+            land_id: i + 1,
+            seed_id: s.seed,
+            crop_name: s.name,
+            planted_at: s.plantedAt,
+            mature_at: matureAt,
+            mature_time_left: timeLeft,
+            is_empty: false,
+            is_mature: isMature,
+            is_dead: false,
+            weed_num: hasWeed ? 1 : 0,
+            insect_num: hasInsect ? 1 : 0,
+            water_times: isMature ? 0 : 1,
+            fertilizer_times: 0,
+        });
+    }
+    return lands;
 }
 
 // ============ Express 路由 ============
@@ -176,12 +245,20 @@ function registerRoutes(app) {
     // GET /real/mode/status - 当前模式状态
     app.get('/real/mode/status', (req, res) => {
         const userState = getUserState();
+        const login = getLogin();
+        const computedMode = isConnected() ? 'real' : (mode === 'authDemo' ? 'authDemo' : 'simulation');
         res.json({
-            mode: isConnected() ? 'real' : 'simulation',
+            mode: computedMode,
             connected: isConnected(),
             loginStatus,
             loginError,
-            user: isConnected() ? {
+            auth: login ? {
+                loggedIn: true,
+                uin: login.uin,
+                nickName: login.nickName,
+                loginMethod: login.loginMethod,
+            } : { loggedIn: false },
+            user: (isConnected() || mode === 'authDemo') ? {
                 gid: userState.gid,
                 name: userState.name,
                 level: userState.level,
@@ -190,6 +267,50 @@ function registerRoutes(app) {
             } : null,
             autoSettings: { ...autoSettings },
         });
+    });
+
+    // POST /real/connect/from-auth - 使用当前 Cookie 登录身份进入体验模式
+    // 限制：实际未连接腾讯服务器，仅使用 auth 信息填充用户状态 + 演示农场数据
+    app.post('/real/connect/from-auth', (req, res) => {
+        const login = getLogin();
+        if (!login) {
+            return res.status(400).json({
+                success: false,
+                error: '尚未通过 Cookie 登录，请先在“QQ 扫码登录”区域注入 Cookie',
+            });
+        }
+
+        // 填充 userState（仅使用 auth 提供的身份信息）
+        setUserState({
+            gid: Number(login.uin) || 0,
+            name: login.nickName || 'QQ用户',
+            level: 0,   // 真实等级需连接服务器后获取
+            gold: 0,    // 真实金币需连接服务器后获取
+            exp: 0,
+        });
+
+        mode = 'authDemo';
+        loginStatus = 'connected';
+        loginError = null;
+
+        console.log('[RealMode] 体验模式已启动，使用 auth 身份:', login.uin, login.nickName);
+        res.json({
+            success: true,
+            mode: 'authDemo',
+            message: '体验模式已启动！已使用登录身份，但需 QQ 开发者 code 才能连接真实服务器',
+            user: {
+                uin: login.uin,
+                nickName: login.nickName,
+            },
+            note: '当前为体验模式：使用你的登录身份显示真实接口，农场数据为演示',
+        });
+    });
+
+    // POST /real/mode/simulation - 切换到模拟模式
+    app.post('/real/mode/simulation', (req, res) => {
+        switchToSimulation();
+        mode = 'simulation';
+        res.json({ success: true, message: '已切换到模拟模式' });
     });
 
     // POST /real/mode/switch - 切换到真实模式
@@ -207,24 +328,31 @@ function registerRoutes(app) {
         }
     });
 
-    // POST /real/mode/simulation - 切换到模拟模式
-    app.post('/real/mode/simulation', (req, res) => {
-        switchToSimulation();
-        res.json({ success: true, message: '已切换到模拟模式' });
-    });
-
     // GET /real/farm/lands - 获取土地信息
     app.get('/real/farm/lands', async (req, res) => {
-        if (!isConnected()) {
-            return res.status(400).json({ success: false, error: '未连接真实服务器' });
+        if (isConnected()) {
+            try {
+                const reply = await getAllLands();
+                const lands = (reply.lands || []).map(formatLand);
+                return res.json({ success: true, lands, source: 'real' });
+            } catch (err) {
+                return res.status(500).json({ success: false, error: err.message });
+            }
         }
-        try {
-            const reply = await getAllLands();
-            const lands = (reply.lands || []).map(formatLand);
-            res.json({ success: true, lands });
-        } catch (err) {
-            res.status(500).json({ success: false, error: err.message });
+        if (mode === 'authDemo') {
+            // 体验模式：返回演示农场数据 + 当前登录身份
+            const login = getLogin();
+            const demoLands = generateDemoLands();
+            return res.json({
+                success: true,
+                mode: 'authDemo',
+                source: 'demo',
+                user: { uin: login?.uin, nickName: login?.nickName },
+                lands: demoLands,
+                note: '体验模式：数据为演示，需 QQ 开发者 code 才能获取真实农场数据',
+            });
         }
+        return res.status(400).json({ success: false, error: '未连接真实服务器' });
     });
 
     // POST /real/farm/harvest - 收获

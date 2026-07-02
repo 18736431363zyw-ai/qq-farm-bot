@@ -40,6 +40,10 @@ function getUserState() {
     return { ...userState };
 }
 
+function setUserState(patch) {
+    Object.assign(userState, patch);
+}
+
 // ============ 消息编解码 ============
 function encodeMsg(serviceName, methodName, bodyBytes) {
     if (!types.GateMessage) {
@@ -454,6 +458,6 @@ function isConnected() { return userState.connected && ws && ws.readyState === W
 module.exports = {
     connect, disconnect, cleanup, getWs, isConnected,
     sendMsg, sendMsgAsync,
-    getUserState,
+    getUserState, setUserState,
     networkEvents,
 };

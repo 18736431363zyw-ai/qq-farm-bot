@@ -26,6 +26,7 @@ const { verifyCookie, getQQOAuthUrl } = require('./src/auth');
 
 // 当前登录会话（内存存储）
 let currentLogin = null;
+const { setLogin, getLogin, clearLogin, isLoggedIn } = require('./auth-state');
 
 // 获取登录状态
 app.get('/api/auth/status', (req, res) => {
@@ -82,6 +83,7 @@ app.post('/api/auth/cookie', async (req, res) => {
       p_skey: result.p_skey,
       superkey: result.superkey,
     };
+    setLogin(currentLogin);
 
     console.log('[登录] Cookie 注入成功！QQ:', result.uin, result.nickName);
     res.json({
@@ -107,6 +109,7 @@ app.get('/api/auth/qq-qr/check', (req, res) => {
 // 退出登录
 app.post('/api/auth/logout', (req, res) => {
   currentLogin = null;
+  clearLogin();
   res.json({ success: true, message: '已退出登录' });
 });
 
