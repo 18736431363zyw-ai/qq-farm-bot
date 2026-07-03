@@ -1,6 +1,10 @@
+// ==================== 环境变量 ====================
+require('dotenv').config();
+
 // ==================== 依赖导入 ====================
 const express = require('express');
 const QRCode = require('qrcode');
+const axios = require('axios');
 const path = require('path');
 let config;
 try { config = require('./config'); } catch(e) { config = {}; }
@@ -20,6 +24,17 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '10mb' }));
+
+// CORS 中间件（微信小程序需要）
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
+  next();
+});
 
 // ==================== 真实 QQ 扫码登录 ====================
 // ==================== QQ 认证路由（Cookie 注入 + OAuth）====================
@@ -781,6 +796,38 @@ app.get('/api/keeper/status', (req, res) => {
   });
 });
 
+// ==================== 微信小程序集成 ====================
+// 数据库初始化
+let dbInitialized = false;
+try {
+  const db = require('./db');
+  db.initDatabase();
+  dbInitialized = true;
+  console.log('✅ 数据库已初始化（SQLite）');
+} catch (e) {
+  console.log('⚠️ 数据库初始化失败（将无法持久化用户数据）:', e.message);
+}
+
+// 微信登录 / 绑定路由
+try {
+  const { registerWxAuthRoutes } = require('./routes/wx-auth');
+  registerWxAuthRoutes(app);
+  console.log('✅ 微信登录路由已挂载（/api/wx/*）');
+} catch (e) {
+  console.log('⚠️ 微信登录路由加载失败:', e.message);
+}
+
+// 微信订阅消息路由
+let wxNotifyMounted = false;
+try {
+  const { registerWxNotifyRoutes, startFarmNotifyScanner } = require('./routes/wx-notify');
+  registerWxNotifyRoutes(app);
+  wxNotifyMounted = true;
+  console.log('✅ 微信订阅消息路由已挂载（/api/wx/*）');
+} catch (e) {
+  console.log('⚠️ 微信订阅消息路由加载失败:', e.message);
+}
+
 // ==================== 启动服务器 ====================
 
 const PORT = config.port || 3000;
@@ -807,19 +854,42 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('   - 好友提醒');
   console.log('   - 真实协议模式（可选）');
   console.log('   - ws-keeper SSE 连接（可选）');
+  console.log('   - 📱 微信小程序登录（JWT）');
+  console.log('   - 📬 微信订阅消息推送');
   console.log('');
   console.log('🌐 API 端点:');
-  console.log('   POST /api/wechat/qr/generate');
-  console.log('   POST /api/qq/qr/generate');
-  console.log('   GET  /api/auth/wechat-qr (兼容)');
-  console.log('   GET  /api/auth/qq-qr (兼容)');
-  console.log('   GET  /api/crops');
-  console.log('   GET  /api/farm/data');
-  console.log('   POST /api/farm/harvest');
-  console.log('   POST /api/farm/plant');
-  console.log('   POST /api/farm/auto-harvest');
-  console.log('   POST /api/farm/auto-plant');
-  console.log('   GET  /api/friends/alerts');
-  console.log('   POST /api/reminders/add');
+  console.log('   微信小程序:');
+  console.log('     POST /api/wx/login           - 小程序登录');
+  console.log('     GET  /api/wx/user            - 获取用户信息 🔒');
+  console.log('     POST /api/wx/bind-qq         - 绑定QQ农场Cookie 🔒');
+  console.log('     POST /api/wx/subscribe       - 记录订阅消息配额 🔒');
+  console.log('     POST /api/wx/test-notify     - 测试推送 🔒');
+  console.log('     GET  /api/wx/subscribe-status - 订阅状态 🔒');
+  console.log('     POST /api/wx/auto-settings   - 自动设置 🔒');
+  console.log('   🔒 = 需要 Header: Authorization: Bearer <token>');
+  console.log('   通用:');
+  console.log('     POST /api/wechat/qr/generate');
+  console.log('     POST /api/qq/qr/generate');
+  console.log('     GET  /api/auth/wechat-qr (兼容)');
+  console.log('     GET  /api/auth/qq-qr (兼容)');
+  console.log('     GET  /api/crops');
+  console.log('     GET  /api/farm/data');
+  console.log('     POST /api/farm/harvest');
+  console.log('     POST /api/farm/plant');
+  console.log('     POST /api/farm/auto-harvest');
+  console.log('     POST /api/farm/auto-plant');
+  console.log('     GET  /api/friends/alerts');
+  console.log('     POST /api/reminders/add');
   console.log('');
+
+  // 启动微信通知扫描器（仅在数据库可用时）
+  if (wxNotifyMounted && dbInitialized) {
+    try {
+      const { startFarmNotifyScanner } = require('./routes/wx-notify');
+      startFarmNotifyScanner({ intervalMs: 30000 });
+      console.log('📬 作物成熟通知扫描器已启动');
+    } catch (e) {
+      console.log('⚠️ 通知扫描器启动失败:', e.message);
+    }
+  }
 });
